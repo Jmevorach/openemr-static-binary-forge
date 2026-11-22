@@ -18,6 +18,8 @@
 - [Troubleshooting](#troubleshooting)
 - [PHP Extensions Included](#php-extensions-included)
 - [Usage](#usage)
+- [PHP Configuration (php.ini)](#php-configuration-phpini)
+- [Router Script (router.php)](#router-script-routerphp)
 - [License](#license)
 - [Contributing](#contributing)
 - [References](#references)
@@ -35,10 +37,10 @@ This project supports building OpenEMR static binaries for four platforms:
 **Note**: All four platform builds default to OpenEMR v8.4.1 and PHP 8.5. The FreeBSD VM image defaults to FreeBSD 15.1.
 
 **Latest pre-built binaries:**
-- **macOS**: [mac_os-php85-openemr-v8_3_0-arm64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_3_0-arm64-08232026)
-- **Linux amd64**: [linux_amd64-php85-openemr-v8_3_0-amd64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_3_0-amd64-08232026)
-- **Linux arm64**: [linux_arm64-php85-openemr-v8_3_0-arm64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_arm64-php85-openemr-v8_3_0-arm64-08232026)
-- **FreeBSD**: [freebsd15.1-php85-openemr-v8_3_0-arm64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_3_0-arm64-08232026)
+- **macOS**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
+- **Linux amd64**: [linux_amd64-php85-openemr-v8_4_1-amd64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026)
+- **Linux arm64**: [linux_arm64-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_arm64-php85-openemr-v8_4_1-arm64-10212026)
+- **FreeBSD**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
 
 Each platform has its own build directory with platform-specific build scripts and documentation.
 
@@ -242,7 +244,7 @@ The build process follows these steps (with platform-specific variations):
    - **Linux**: Builds inside Docker container (ensures consistent build environment)
    - **FreeBSD**: Builds PHP from source inside QEMU VM, bundles shared libraries
    - Downloads PHP and extension sources (or builds PHP from source for Linux/FreeBSD)
-   - Compiles PHP CLI and MicroSFX with all required extensions
+   - Compiles PHP CLI, CGI, FPM, and MicroSFX with all required extensions
    - All dependencies are statically linked (or bundled as shared libs for FreeBSD)
 
 5. **Combine Binary**: Combines the PHAR archive with the MicroSFX binary to create a single executable:
@@ -250,7 +252,7 @@ The build process follows these steps (with platform-specific variations):
    - PHP runtime with all extensions
    - Single self-contained binary
 
-6. **Output**: The final static binary, PHP CLI binary, and PHAR archive are saved:
+6. **Output**: The final static binary, PHP CLI/CGI/FPM binaries, and PHAR archive are saved:
    - **macOS**: Saved in the `mac_os/` directory
    - **Linux**: Saved in the respective `linux_amd64/` or `linux_arm64/` directory
    - **FreeBSD**: Saved in `freebsd/dist/` directory (includes `lib/` with bundled shared libraries)
@@ -403,6 +405,7 @@ The build includes these PHP extensions required by OpenEMR:
 - **fileinfo** - File information detection
 - **filter** - Data filtering
 - **gd** - GD graphics library (with JPEG and PNG support)
+- **iconv** - Character encoding conversion
 - **imagick** - ImageMagick image processing
 - **intl** - Internationalization functions
 - **ldap** - Lightweight Directory Access Protocol
@@ -417,6 +420,7 @@ The build includes these PHP extensions required by OpenEMR:
 - **simplexml** - Simple XML parsing
 - **soap** - SOAP client/server
 - **sockets** - Low-level socket functions
+- **sodium** - Sodium cryptography
 - **tokenizer** - PHP tokenizer
 - **xmlreader** - XML reader
 - **xmlwriter** - XML writer
@@ -428,7 +432,6 @@ FreeBSD builds include additional extensions beyond the core set:
 - **ftp** - FTP client
 - **gettext** - Gettext internationalization
 - **hash** - Hash functions
-- **iconv** - Character encoding conversion
 - **json** - JSON support
 - **libxml** - LibXML support
 - **mysqlnd** - MySQL native driver
@@ -436,12 +439,11 @@ FreeBSD builds include additional extensions beyond the core set:
 - **pdo_sqlite** - SQLite PDO driver
 - **posix** - POSIX functions
 - **session** - Session handling
-- **sodium** - Sodium cryptography
 - **sqlite3** - SQLite3 database
 - **xml** - XML parsing
 - **zlib** - Zlib compression
 
-**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled. Linux builds compile PHP from source, while macOS builds use pre-built PHP sources. FreeBSD builds compile PHP from source and include a more comprehensive set of extensions.
+**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled. macOS and Linux builds use Static PHP CLI (SPC) to compile PHP from source (macOS downloads a pre-built SPC binary, while Linux builds SPC and host PHP from source inside Docker). FreeBSD builds compile PHP directly from source inside the VM and include a more comprehensive set of extensions.
 
 ## Usage
 
@@ -476,7 +478,7 @@ Each platform includes a web server launcher script:
 | **FreeBSD (FPM VM)** | `cd freebsd && ./run-freebsd-fpm.sh -p [port]` | Uses QEMU + Apache (FPM) |
 | **FreeBSD (Native)** | `cd freebsd && ./run-web-server.sh [port]` | Uses built-in PHP server |
 
-The launcher scripts handle PHAR extraction and start PHP's built-in development server. For production use, configure a proper web server according to [OpenEMR's documentation](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5).
+The launcher scripts handle PHAR extraction and start PHP's built-in development server. For production use, configure a proper web server according to [OpenEMR's Docker production setup](https://github.com/openemr/openemr/tree/master/docker/release).
 
 ## PHP Configuration (php.ini)
 
