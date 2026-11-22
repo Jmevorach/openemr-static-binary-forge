@@ -5,6 +5,7 @@ This directory contains configuration files and scripts for running OpenEMR loca
 ## Table of Contents
 
 - [Overview](#overview)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
   - [1. Extract OpenEMR PHAR](#1-extract-openemr-phar)
@@ -74,7 +75,7 @@ mac_os/apache_cgi/
 First, extract the OpenEMR PHAR archive:
 
 ```bash
-cd mac_os/apache
+cd mac_os/apache_cgi
 ./extract-openemr.sh
 ```
 
@@ -107,7 +108,7 @@ cd mac_os
 Run the setup script to automatically configure Apache:
 
 ```bash
-cd mac_os/apache
+cd mac_os/apache_cgi
 sudo ./setup-apache-config.sh
 ```
 
@@ -124,6 +125,8 @@ This script will:
    Uncomment or add:
    ```apache
    LoadModule rewrite_module lib/httpd/modules/mod_rewrite.so
+   LoadModule actions_module lib/httpd/modules/mod_actions.so
+   LoadModule deflate_module lib/httpd/modules/mod_deflate.so
    LoadModule cgi_module lib/httpd/modules/mod_cgi.so
    LoadModule headers_module lib/httpd/modules/mod_headers.so
    LoadModule expires_module lib/httpd/modules/mod_expires.so
@@ -131,7 +134,7 @@ This script will:
 
 2. **Copy Apache configuration**:
    ```bash
-   cd mac_os/apache
+   cd mac_os/apache_cgi
    sudo cp httpd-openemr.conf /opt/homebrew/etc/httpd/extra/  # For Apple Silicon
    # OR
    sudo cp httpd-openemr.conf /usr/local/etc/httpd/extra/     # For Intel Mac
@@ -196,7 +199,7 @@ OpenEMR should now be accessible at:
 You can test the performance of the Apache CGI setup using the included benchmark script:
 
 ```bash
-cd mac_os/apache
+cd mac_os/apache_cgi
 ./benchmark.sh [url] [concurrency] [requests]
 ```
 
@@ -236,7 +239,7 @@ This script simplifies the setup process by handling path configuration and modu
 
 Template for the PHP CGI wrapper script. This script is executed by Apache when a PHP file is requested. It calls the static PHP CGI binary with the requested script file.
 
-**Setup**: Copy this file to `${OPENEMR_PATH}/cgi-bin/php-wrapper` and update the `PHP_CGI_BINARY` path in the script.
+**Setup**: Copy this file to `${OPENEMR_PATH}/cgi-bin/php-wrapper.cgi` and make it executable (`chmod +x`). The script auto-detects the `php-cgi-*-macos-*` binary, or you can override it with `PHP_CGI_BINARY`.
 
 ### extract-openemr.sh
 
