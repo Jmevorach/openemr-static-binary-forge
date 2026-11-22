@@ -5,6 +5,8 @@ This directory contains configuration files and scripts for running OpenEMR loca
 ## Table of Contents
 
 - [Overview](#overview)
+- [Docker Setup (Apache CGI)](#docker-setup-apache-cgi)
+- [Local Apache Setup (Non-Docker)](#local-apache-setup-non-docker)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
   - [1. Extract OpenEMR PHAR](#1-extract-openemr-phar)
@@ -60,6 +62,8 @@ linux_amd64/apache_cgi/
 ├── setup-apache-config.sh    # Automated Apache configuration script
 ├── test-cgi-setup.sh         # CGI setup verification script
 ├── benchmark.sh              # Apache performance benchmarking script
+├── run-apache-docker.sh      # Docker-based Apache launcher
+├── Dockerfile.docker         # Docker image for Apache setup
 └── README.md                 # This file (Apache setup instructions)
 ```
 

@@ -9,11 +9,16 @@ Complete guide for building and running OpenEMR on FreeBSD using QEMU on macOS.
 - [Quick Start](#quick-start)
 - [Requirements](#requirements)
 - [Running OpenEMR in FreeBSD VM](#running-openemr-in-freebsd-vm)
+- [Running OpenEMR with Apache in FreeBSD VM](#running-openemr-with-apache-in-freebsd-vm)
+- [Running OpenEMR with Apache + FPM in FreeBSD VM](#running-openemr-with-apache--fpm-in-freebsd-vm)
 - [Building OpenEMR for FreeBSD](#building-openemr-for-freebsd)
 - [Project Structure](#project-structure)
+- [Running on Apache (FreeBSD)](#running-on-apache-freebsd)
 - [Architecture](#architecture)
 - [Performance Tips](#performance-tips)
 - [Troubleshooting](#troubleshooting)
+- [Building Directly on FreeBSD](#building-directly-on-freebsd)
+- [Alternative: Linux Binaries on FreeBSD](#alternative-linux-binaries-on-freebsd)
 - [Native FreeBSD Usage](#running-on-native-freebsd)
 - [References](#references)
 - [Support](#support)
@@ -44,9 +49,9 @@ Complete guide for building and running OpenEMR on FreeBSD using QEMU on macOS.
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_3_0-arm64-08232026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026).
 
-**Latest Release**: [freebsd15.1-php85-openemr-v8_3_0-arm64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_3_0-arm64-08232026)
+**Latest Release**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
 
 **To use a pre-built binary on macOS:**
 1. Download the tarball to a new `dist` directory in the `freebsd` directory
@@ -86,6 +91,9 @@ The build produces:
 | Artifact | Description                                                                 |
 |----------|-----------------------------------------------------------------------------|
 | `openemr-v8_4_1-freebsd-arm64.tar.gz` | Complete distribution package (see picture above for uncompressed contents) |
+| `openemr-v8_4_1.phar` | OpenEMR PHAR archive |
+| `php-cli-v8_4_1-freebsd-arm64` | Native PHP CLI binary for FreeBSD |
+| `php-cgi-v8_4_1-freebsd-arm64` | Native PHP CGI binary for FreeBSD |
 | `php-fpm-v8_4_1-freebsd-arm64` | Native PHP-FPM binary for FreeBSD |
 
 ## Quick Start
@@ -271,7 +279,7 @@ The `build-freebsd.sh` script compiles OpenEMR and PHP from source inside a Free
 |----------|-------------|---------|
 | `openemr_version` | OpenEMR tag to build | v8_4_1 |
 | `freebsd_version` | FreeBSD version | 15.1 |
-| `php_version` | PHP version to build | 8.5 (current patch, 8.5.11) |
+| `php_version` | PHP version to build | 8.5 (current patch, 8.5.12) |
 
 ### Examples
 
@@ -317,13 +325,16 @@ freebsd/
 ├── run-freebsd-apache.sh      # Run OpenEMR with Apache in FreeBSD VM (CGI)
 ├── run-freebsd-fpm.sh         # Run OpenEMR with Apache + FPM in FreeBSD VM
 ├── run-web-server.sh          # Web server for native FreeBSD
+├── router.php                 # Router script for PHP built-in server
 ├── php.ini                    # PHP configuration
+├── verify-apache-setup.sh     # Apache setup verification script
 ├── apache_cgi/                # Apache integration via CGI
 │   ├── httpd-openemr.conf     # VirtualHost template
 │   ├── php-wrapper.sh         # PHP CGI wrapper script
 │   ├── setup-apache-config.sh # Automated setup script
 │   ├── test-cgi-setup.sh      # Verification script
 │   ├── benchmark.sh           # Performance benchmarking script
+│   ├── extract-openemr.sh     # OpenEMR extraction script
 │   └── README.md              # Detailed instructions
 ├── apache_fpm/                # Apache integration via FPM
 │   ├── httpd-openemr.conf     # VirtualHost template
@@ -332,6 +343,7 @@ freebsd/
 │   ├── setup-apache-config.sh # Automated setup script
 │   ├── test-fpm-setup.sh      # Verification script
 │   ├── benchmark.sh           # Performance benchmarking script
+│   ├── extract-openemr.sh     # OpenEMR extraction script
 │   └── README.md              # Detailed instructions
 └── README.md                  # This file
 ```
@@ -581,11 +593,11 @@ cd openemr-v8_4_1-freebsd-arm64
 # Option 2: Run directly with the launcher
 ./openemr --help
 export LD_LIBRARY_PATH="$(pwd)/lib:$LD_LIBRARY_PATH"
-./php -S 0.0.0.0:8080 -t /path/to/extracted/openemr
+./bin/php -S 0.0.0.0:8080 -t /path/to/extracted/openemr
 ```
 
 The distribution includes:
-- `php` - PHP 8.5 binary
+- `bin/php`, `bin/php-cgi`, `bin/php-fpm` - PHP 8.5 binaries (CLI, CGI, FPM)
 - `openemr.phar` - OpenEMR application archive
 - `lib/` - Bundled shared libraries (libiconv, libxml2, libssl, etc.)
 - `openemr` - Launcher script that sets `LD_LIBRARY_PATH` automatically

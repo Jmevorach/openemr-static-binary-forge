@@ -35,13 +35,14 @@ Complete guide for building OpenEMR static binaries for Linux amd64 using Docker
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_3_0-amd64-08232026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026).
 
-**Latest Release**: [linux_amd64-php85-openemr-v8_3_0-amd64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_3_0-amd64-08232026)
+**Latest Release**: [linux_amd64-php85-openemr-v8_4_1-amd64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026)
+
 **To use a pre-built binary:**
 1. Download the release assets to the `linux_amd64` directory
 2. Run `./run-web-server.sh` in that directory ...
-3. ... Or follow the instructions in the `apache` directory
+3. ... Or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
 **Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
 
@@ -89,7 +90,7 @@ For example, to build OpenEMR version 8.4.1:
 ./build-linux.sh v8_4_1
 ```
 
-If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.11).
+If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.12).
 
 **PHP Version**: You can specify a PHP version using the `PHP_VERSION` environment variable:
 ```bash
@@ -108,12 +109,13 @@ The script will:
 
 ### 3. Run OpenEMR
 
-After a successful build, the binaries will be located at:
+After a successful build, the binaries and PHAR archive will be located at:
 ```
 linux_amd64/openemr-v8_4_1-linux-amd64
 linux_amd64/php-cli-v8_4_1-linux-amd64
 linux_amd64/php-cgi-v8_4_1-linux-amd64
 linux_amd64/php-fpm-v8_4_1-linux-amd64
+linux_amd64/openemr-v8_4_1.phar
 ```
 
 #### Using the Binary
@@ -144,15 +146,24 @@ This script:
 **For Production-style Web Server (Apache):**
 
 Two Apache setups are available:
-1. **CGI (Classic)**: Uses the `php-cgi` binary via a wrapper. See the `apache_cgi` directory.
-2. **FPM (Modern)**: Uses the `php-fpm` binary via `mod_proxy_fcgi`. See the `apache_fpm` directory.
+1. **CGI (Classic)**: Uses the `php-cgi` binary via a wrapper. See [apache_cgi/README.md](apache_cgi/README.md).
+2. **FPM (Modern)**: Uses the `php-fpm` binary via `mod_proxy_fcgi`. See [apache_fpm/README.md](apache_fpm/README.md).
 
+**Option A: Docker (Recommended for testing)**
 ```bash
+# Run Apache with PHP CGI (port 8080)
 cd linux_amd64/apache_cgi
-./README.md  # See instructions for Apache CGI setup
+./run-apache-docker.sh
+
+# Or run Apache with PHP-FPM (port 8081)
+cd linux_amd64/apache_fpm
+./run-fpm-docker.sh
 ```
 
-This setup demonstrates running OpenEMR behind Apache using the statically compiled PHP CGI binary, which is more representative of a production environment.
+**Option B: Local Installation**
+See the detailed instructions in [apache_cgi/README.md](apache_cgi/README.md) or [apache_fpm/README.md](apache_fpm/README.md).
+
+This setup demonstrates running OpenEMR behind Apache using the statically compiled PHP CGI or FPM binary, which is more representative of a production environment.
 
 **Note**: The launcher uses Docker Compose to run OpenEMR in a containerized environment with proper volume management and permissions. The PHP built-in server is suitable for development and demonstration. For production use, you should use a production web server (Apache, Nginx) configured according to [OpenEMR's documentation](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5).
 
@@ -191,7 +202,11 @@ linux_amd64/
 │   ├── httpd-openemr.conf           # VirtualHost template
 │   ├── php-wrapper.sh               # PHP CGI wrapper script
 │   ├── setup-apache-config.sh       # Automated setup script
+│   ├── test-cgi-setup.sh            # Verification script
 │   ├── benchmark.sh                 # Performance benchmarking script
+│   ├── extract-openemr.sh           # OpenEMR extraction script
+│   ├── run-apache-docker.sh         # Docker-based Apache launcher
+│   ├── Dockerfile.docker            # Docker image for Apache setup
 │   └── README.md                    # Detailed instructions
 ├── apache_fpm/                      # Apache integration via FPM
 │   ├── httpd-openemr.conf           # VirtualHost template
@@ -199,6 +214,10 @@ linux_amd64/
 │   ├── setup-apache-config.sh       # Automated setup script
 │   ├── test-fpm-setup.sh            # Verification script
 │   ├── benchmark.sh                 # Performance benchmarking script
+│   ├── extract-openemr.sh           # OpenEMR extraction script
+│   ├── run-fpm-docker.sh            # Docker-based FPM launcher
+│   ├── run-fpm.sh                   # PHP-FPM launcher script
+│   ├── Dockerfile.docker            # Docker image for FPM setup
 │   └── README.md                    # Detailed instructions
 ├── Dockerfile                       # Dockerfile for running OpenEMR web server
 ├── docker-compose.yml               # Docker Compose configuration
@@ -226,10 +245,10 @@ The build process uses Docker to create a consistent build environment:
    - Creates PHAR archive
    - Builds Static PHP CLI (SPC) from source
    - Downloads PHP and extension sources
-   - Builds static PHP binaries (CLI and MicroSFX)
+   - Builds static PHP binaries (CLI, CGI, FPM, and MicroSFX)
    - Combines PHAR with MicroSFX binary
 
-3. **Output**: The final static binary, PHP CLI binary, and PHAR archive are saved in the `linux_amd64/` directory and also copied to the project root
+3. **Output**: The final static binary, PHP CLI/CGI/FPM binaries, and PHAR archive are saved in the `linux_amd64/` directory and also copied to the project root
 
 ### Static Binary Details
 
@@ -287,8 +306,16 @@ If the web server port is already in use:
 The build includes these PHP extensions required by OpenEMR:
 
 - bcmath
+- calendar
+- ctype
+- curl
+- dom
 - exif
+- fileinfo
+- filter
 - gd (with JPEG and PNG support)
+- iconv
+- imagick
 - intl
 - ldap
 - mbstring
@@ -297,15 +324,19 @@ The build includes these PHP extensions required by OpenEMR:
 - openssl
 - pcntl
 - pdo_mysql
+- phar
 - redis
+- simplexml
 - soap
 - sockets
-- zip
-- imagick
-- iconv
 - sodium
+- tokenizer
+- xmlreader
+- xmlwriter
+- xsl
+- zip
 
-**Note**: The build uses PHP (version specified by PHP_VERSION environment variable, default: 8.5) with all required extensions statically compiled. OpenEMR 8.4.1 also requires Node.js 24 for the frontend asset build.
+**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled. OpenEMR 8.4.1 also requires Node.js 24 for the frontend asset build.
 
 ## References
 

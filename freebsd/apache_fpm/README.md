@@ -5,6 +5,7 @@ This directory contains configuration files and scripts for running OpenEMR loca
 ## Table of Contents
 
 - [Overview](#overview)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
   - [1. Extract OpenEMR PHAR](#1-extract-openemr-phar)
@@ -44,6 +45,7 @@ freebsd/apache_fpm/
 ├── extract-openemr.sh        # Helper script to extract PHAR
 ├── setup-apache-config.sh    # Automated Apache configuration script
 ├── test-fpm-setup.sh         # Component test script
+├── benchmark.sh              # Apache performance benchmarking script
 └── README.md                 # This file (Apache FPM setup instructions)
 ```
 

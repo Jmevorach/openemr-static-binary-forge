@@ -5,6 +5,7 @@ This directory contains configuration files and scripts for running OpenEMR loca
 ## Table of Contents
 
 - [Overview](#overview)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
   - [1. Extract OpenEMR PHAR](#1-extract-openemr-phar)
@@ -58,7 +59,7 @@ freebsd/apache_cgi/
    cd ..
    ./build-freebsd.sh
    ```
-   This creates:
+   This creates artifacts in the `dist/` directory:
    - `php-cli-*-freebsd-*` - PHP CLI binary (for PHAR extraction)
    - `php-cgi-*-freebsd-*` - PHP CGI binary (used by Apache)
    - `openemr-*.phar` - OpenEMR PHAR archive
@@ -77,12 +78,13 @@ cd freebsd/apache_cgi
 Or manually:
 ```bash
 cd freebsd
-./php-cli-*-freebsd-* -r "ini_set('memory_limit', '1024M'); \$p = new Phar('openemr-*.phar'); \$p->extractTo('openemr-extracted', null, true);"
+export LD_LIBRARY_PATH="$(pwd)/dist/lib:/usr/local/lib:${LD_LIBRARY_PATH:-}"
+./dist/php-cli-*-freebsd-* -r "ini_set('memory_limit', '1024M'); \$p = new Phar(glob('dist/openemr-*.phar')[0]); \$p->extractTo('openemr-extracted', null, true);"
 ```
 
 ### 2. Set Up PHP CGI Wrapper
 
-1. **Auto-detection**: The wrapper script (`php-wrapper.sh`) is designed to auto-detect the PHP CGI binary. It will look in the `freebsd` directory for a file matching `php-cgi-*-freebsd-*`.
+1. **Auto-detection**: The wrapper script (`php-wrapper.sh`) is designed to auto-detect the PHP CGI binary. It will look in `freebsd/dist` and `freebsd` for a file matching `php-cgi-*-freebsd-*` (or `bin/php-cgi`).
 
 2. **Automated Setup**: The `setup-apache-config.sh` script (see next section) will automatically:
    - Create the `cgi-bin` directory in your extracted OpenEMR path.
@@ -120,10 +122,11 @@ This script will:
    Uncomment or add:
    ```apache
    LoadModule rewrite_module libexec/apache24/mod_rewrite.so
+   LoadModule actions_module libexec/apache24/mod_actions.so
+   LoadModule deflate_module libexec/apache24/mod_deflate.so
    LoadModule cgi_module libexec/apache24/mod_cgi.so
    LoadModule headers_module libexec/apache24/mod_headers.so
    LoadModule expires_module libexec/apache24/mod_expires.so
-   LoadModule actions_module libexec/apache24/mod_actions.so
    ```
 
 2. **Copy Apache configuration**:
@@ -240,6 +243,18 @@ Verification script that tests all components of the CGI setup.
 - Ensure Apache user (usually `www`) can read the OpenEMR directory
 - Ensure Apache user can execute the PHP CGI binary
 - Adjust ownership if needed: `sudo chown -R www:www /path/to/openemr-extracted`
+
+## Production Considerations
+
+For production deployments:
+
+1. **Security**: Review and harden Apache and PHP configurations
+2. **HTTPS**: Configure SSL/TLS certificates
+3. **Database**: Set up MySQL/MariaDB and configure OpenEMR connection
+4. **Performance**: Tune Apache worker settings and PHP configuration
+5. **Monitoring**: Set up logging and monitoring
+6. **Firewall**: Configure proper firewall rules
+7. **CGI vs FastCGI**: Consider using PHP-FPM (`freebsd/apache_fpm`) or FastCGI for better performance
 
 ## References
 
