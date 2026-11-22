@@ -42,13 +42,13 @@ Complete guide for building OpenEMR static binaries on macOS using Static PHP CL
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_3_0-arm64-08232026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026).
 
-**Latest Release**: [mac_os-php85-openemr-v8_3_0-arm64-08232026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_3_0-arm64-08232026)
+**Latest Release**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
 
 To use a pre-built binary:
 1. Download the release assets to the `mac_os` directory
-2. Run `./run-web-server.sh` in that directory
+2. Run `./run-web-server.sh` in that directory, or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
 **Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
 
@@ -117,7 +117,12 @@ For example, to build OpenEMR version 8.4.1:
 ./build-macos.sh v8_4_1
 ```
 
-If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.11).
+If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.12).
+
+**PHP Version**: You can specify a PHP version using the `PHP_VERSION` environment variable:
+```bash
+PHP_VERSION=8.4 ./build-macos.sh v8_4_1
+```
 
 The script will display detected system resources and optimization settings before building.
 
@@ -247,12 +252,18 @@ mac_os/
 │   ├── httpd-openemr.conf     # VirtualHost template
 │   ├── php-wrapper.sh         # PHP CGI wrapper script
 │   ├── setup-apache-config.sh # Automated setup script
+│   ├── test-cgi-setup.sh      # CGI setup verification script
+│   ├── benchmark.sh           # Performance benchmarking script
+│   ├── extract-openemr.sh     # OpenEMR extraction script
 │   └── README.md              # Detailed instructions
 ├── apache_fpm/                # Apache integration via FPM
 │   ├── httpd-openemr.conf     # VirtualHost template
 │   ├── php-fpm.conf           # FPM configuration
 │   ├── run-fpm.sh             # FPM launcher
 │   ├── setup-apache-config.sh # Automated setup script
+│   ├── test-fpm-setup.sh      # FPM setup verification script
+│   ├── benchmark.sh           # Performance benchmarking script
+│   ├── extract-openemr.sh     # OpenEMR extraction script
 │   └── README.md              # Detailed instructions
 └── README.md                  # This file
 ```
@@ -296,10 +307,11 @@ The build process follows these steps:
    - Creates a single self-contained executable
    - The binary includes both PHP runtime and OpenEMR application
 
-7. **Output**: The following files are saved in the `mac_os/` directory:
+7. **Output**: The following files are saved in the `mac_os/` directory (and copied to the project root):
    - `openemr-*-macos-*` - Combined binary (self-contained executable)
    - `php-cli-*-macos-*` - PHP CLI binary (for PHAR extraction and CLI operations)
    - `php-cgi-*-macos-*` - PHP CGI binary (for CGI-based web servers)
+   - `php-fpm-*-macos-*` - PHP FPM binary (for FPM-based web servers)
    - `openemr-*.phar` - OpenEMR PHAR archive
 
 ### Static Binary Details
@@ -360,7 +372,7 @@ brew install \
 
 If you run out of memory during the build:
 - Close other applications to free up RAM
-- Reduce parallel build jobs: `export PARALLEL_JOBS=4 ./build-macos.sh`
+- Reduce parallel build jobs: `PARALLEL_JOBS=4 ./build-macos.sh`
 - Consider building on a machine with more RAM
 
 ### Composer Dependencies Fail
@@ -440,8 +452,16 @@ The binary includes PHP and OpenEMR, but you'll still need a web server and MySQ
 The build includes these PHP extensions required by OpenEMR:
 
 - bcmath
+- calendar
+- ctype
+- curl
+- dom
 - exif
+- fileinfo
+- filter
 - gd (with JPEG and PNG support)
+- iconv
+- imagick
 - intl
 - ldap
 - mbstring
@@ -450,15 +470,19 @@ The build includes these PHP extensions required by OpenEMR:
 - openssl
 - pcntl
 - pdo_mysql
+- phar
 - redis
+- simplexml
 - soap
 - sockets
-- zip
-- imagick
-- iconv
 - sodium
+- tokenizer
+- xmlreader
+- xmlwriter
+- xsl
+- zip
 
-**Note**: The build uses PHP 8.5 with all required extensions statically compiled.
+**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled.
 
 ### SAPIs (Server APIs) Included
 
