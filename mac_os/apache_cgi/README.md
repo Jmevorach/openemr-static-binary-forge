@@ -299,5 +299,5 @@ For production deployments:
 - [Apache HTTP Server Documentation](https://httpd.apache.org/docs/)
 - [Apache CGI Documentation](https://httpd.apache.org/docs/current/howto/cgi.html)
 - [OpenEMR Documentation](https://www.open-emr.org/)
-- [OpenEMR Docker Setup](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5) - Reference for production configuration
+- [OpenEMR Docker Setup](https://github.com/openemr/openemr/tree/master/docker/release) - Reference for production configuration
 

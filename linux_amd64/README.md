@@ -165,7 +165,7 @@ See the detailed instructions in [apache_cgi/README.md](apache_cgi/README.md) or
 
 This setup demonstrates running OpenEMR behind Apache using the statically compiled PHP CGI or FPM binary, which is more representative of a production environment.
 
-**Note**: The launcher uses Docker Compose to run OpenEMR in a containerized environment with proper volume management and permissions. The PHP built-in server is suitable for development and demonstration. For production use, you should use a production web server (Apache, Nginx) configured according to [OpenEMR's documentation](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5).
+**Note**: The launcher uses Docker Compose to run OpenEMR in a containerized environment with proper volume management and permissions. The PHP built-in server is suitable for development and demonstration. For production use, you should use a production web server (Apache, Nginx) configured according to [OpenEMR's documentation](https://github.com/openemr/openemr/tree/master/docker/release).
 
 **Docker Compose Management:**
 - View logs: `docker compose -f docker-compose.yml logs -f`
@@ -341,7 +341,7 @@ The build includes these PHP extensions required by OpenEMR:
 ## References
 
 - [OpenEMR Official Website](https://www.open-emr.org/)
-- [OpenEMR Docker Setup](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5) - Reference for production web server configuration
+- [OpenEMR Docker Setup](https://github.com/openemr/openemr/tree/master/docker/release) - Reference for production web server configuration
 - [Static PHP CLI](https://github.com/crazywhalecc/static-php-cli)
 - [Creating Standalone PHP App Binaries using Static PHP CLI](https://www.bosunegberinde.com/articles/building-php-binary)
 - [OpenEMR GitHub](https://github.com/openemr/openemr)

@@ -162,7 +162,7 @@ This script:
 2. Starts PHP's built-in development server
 3. Makes OpenEMR accessible at `http://localhost:8080`
 
-**Note**: The launcher uses PHP's built-in server, which is suitable for development and demonstration. For production use, you should use a production web server (Apache, Nginx) configured according to [OpenEMR's documentation](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5).
+**Note**: The launcher uses PHP's built-in server, which is suitable for development and demonstration. For production use, you should use a production web server (Apache, Nginx) configured according to [OpenEMR's documentation](https://github.com/openemr/openemr/tree/master/docker/release).
 
 #### Using PHP CGI or FPM Binary with Apache
 
@@ -495,7 +495,7 @@ The build includes multiple PHP SAPIs:
 ## References
 
 - [OpenEMR Official Website](https://www.open-emr.org/)
-- [OpenEMR Docker Setup](https://github.com/openemr/openemr-devops/tree/master/docker/openemr/7.0.5) - Reference for production web server configuration
+- [OpenEMR Docker Setup](https://github.com/openemr/openemr/tree/master/docker/release) - Reference for production web server configuration
 - [Static PHP CLI](https://github.com/crazywhalecc/static-php-cli)
 - [Creating Standalone PHP App Binaries using Static PHP CLI](https://www.bosunegberinde.com/articles/building-php-binary)
 - [OpenEMR GitHub](https://github.com/openemr/openemr)
