@@ -5,13 +5,16 @@ This directory contains configuration files and scripts for running OpenEMR loca
 ## Table of Contents
 
 - [Overview](#overview)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
   - [1. Extract OpenEMR PHAR](#1-extract-openemr-phar)
   - [2. Configure Apache](#2-configure-apache)
   - [3. Start PHP-FPM](#3-start-php-fpm)
   - [4. Start Apache](#4-start-apache)
-  - [5. Access OpenEMR](#5-access-openemr)
+  - [5. Verify the Setup](#5-verify-the-setup)
+  - [6. Access OpenEMR](#6-access-openemr)
+- [Benchmarking](#benchmarking)
 - [Configuration Files](#configuration-files)
 - [Troubleshooting](#troubleshooting)
 
@@ -41,6 +44,8 @@ mac_os/apache_fpm/
 ├── run-fpm.sh                # Script to start PHP-FPM
 ├── extract-openemr.sh        # Helper script to extract PHAR
 ├── setup-apache-config.sh    # Automated Apache configuration script
+├── test-fpm-setup.sh         # Component test script
+├── benchmark.sh              # Apache performance benchmarking script
 └── README.md                 # This file (Apache FPM setup instructions)
 ```
 
@@ -107,10 +112,35 @@ brew services start httpd
 brew services restart httpd
 ```
 
-### 5. Access OpenEMR
+### 5. Verify the Setup
+
+You can test the components individually using the test script:
+
+```bash
+cd mac_os/apache_fpm
+./test-fpm-setup.sh
+```
+
+### 6. Access OpenEMR
 
 OpenEMR should now be accessible at:
 - `http://localhost:8080/`
+
+## Benchmarking
+
+You can test the performance of the Apache FPM setup using the included benchmark script:
+
+```bash
+cd mac_os/apache_fpm
+./benchmark.sh [url] [concurrency] [requests]
+```
+
+Example:
+```bash
+./benchmark.sh http://localhost:8080/test.php 10 100
+```
+
+The script uses `ab` (Apache Benchmark) to measure requests per second, latency, and throughput.
 
 ## Configuration Files
 
