@@ -253,16 +253,20 @@ XML,
         ]));
         $this->assertFileExists($summaryFile);
 
-        // check-upstream-updates (dry-run + github-output)
+        // check-upstream-updates (dry-run + summary-file + github-output)
         $ghCheckOut = $this->tempDir . '/gh-check.txt';
+        $checkSummary = $this->tempDir . '/check-summary.md';
         $this->assertSame(0, $app->run([
             'forge.php',
             'check-upstream-updates',
             '--dry-run',
+            '--summary-file',
+            $checkSummary,
             '--github-output',
             $ghCheckOut,
         ]));
         $this->assertStringContainsString('needs_build=true', (string) file_get_contents($ghCheckOut));
+        $this->assertFileExists($checkSummary);
 
         // assert-coverage (non-git temp repo pass & fail + git repo discovery)
         $fakeRepo = $this->tempDir . '/non-git-repo';

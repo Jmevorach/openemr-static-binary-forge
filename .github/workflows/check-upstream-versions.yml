@@ -12,7 +12,7 @@ on:
         default: "8.6"
         type: string
       dry_run:
-        description: "Check upstream versions without creating or updating an issue"
+        description: "Generate monthly report without creating or updating a GitHub Issue"
         required: false
         default: false
         type: boolean
@@ -27,19 +27,19 @@ concurrency:
 
 jobs:
   check-versions:
-    name: Check OpenEMR & PHP Releases
+    name: Monthly OpenEMR, PHP, FreeBSD & Container Version Report
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.6"
 
-      - name: Check upstream versions and manage tracking issue
+      - name: Check all upstream versions, generate report, and manage tracking issue
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,20 +51,8 @@ jobs:
           fi
           php bin/forge.php check-upstream-updates \
             --repo "${GITHUB_REPOSITORY}" \
+            --repo-root "${GITHUB_WORKSPACE}" \
             --php-line "${PHP_LINE}" \
+            --summary-file "${GITHUB_STEP_SUMMARY}" \
             --github-output "${GITHUB_OUTPUT}" \
             "${DRY_FLAG[@]}"
-
-      - name: Write workflow summary
-        run: |
-          {
-            echo "## Monthly Upstream Version Check"
-            echo ""
-            echo "- **Needs Build**: \`${{ steps.check.outputs.needs_build }}\`"
-            echo "- **Action Taken**: \`${{ steps.check.outputs.action }}\`"
-            echo "- **Latest Upstream OpenEMR**: \`${{ steps.check.outputs.latest_openemr_tag }}\`"
-            echo "- **Latest Upstream PHP**: \`${{ steps.check.outputs.latest_php_version }}\`"
-            if [[ -n "${{ steps.check.outputs.issue_url }}" ]]; then
-              echo "- **Tracking Issue**: ${{ steps.check.outputs.issue_url }}"
-            fi
-          } >> "${GITHUB_STEP_SUMMARY}"

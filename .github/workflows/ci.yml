@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP with PCOV
         uses: shivammathur/setup-php@v2
@@ -34,7 +34,7 @@ jobs:
 
       - name: Cache compiled kcov v43 binary
         id: cache-kcov
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/kcov-install
           key: kcov-v43-${{ runner.os }}-${{ env.ImageOS }}
@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload coverage artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-reports
           path: build/coverage

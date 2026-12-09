@@ -3,7 +3,7 @@ set -euo pipefail
 trap 'echo FORGE_GUEST_FAILED' ERR
 
 export ASSUME_ALWAYS_YES=yes
-pkg install -y apache24 php83
+pkg install -y apache24
 mkdir -p /verify
 cd /verify
 fetch -o /verify/bundle.tar.gz "__HOST_HTTP__/bundle.tar.gz"

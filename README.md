@@ -66,8 +66,13 @@ All builds, release publications, upstream version checks, and coverage gates ru
      Pass `-f dry_run=true` to run all parallel builds and bundle verifications without publishing GitHub Releases.
 
 2. **Monthly Upstream Version Check (`check-upstream-versions.yml` — 1st of every month at `09:00 UTC` + `workflow_dispatch`)**
-   - Compares the latest upstream OpenEMR release on `openemr/openemr` and the latest PHP patch release on `php.net` against the newest published forge releases.
-   - Automatically opens (or updates) a deduplicated `build-update` GitHub Issue with ready-to-run `gh workflow run` instructions whenever a new OpenEMR version or PHP patch is available.
+   - Audits **all** upstream releases, OS images, container bases, and toolchain pins against the repository and latest published forge releases:
+     - **OpenEMR** (`openemr/openemr` releases) & **PHP** (`php.net` patch releases + newer major.minor lines)
+     - **FreeBSD VM images** (`download.freebsd.org/releases/VM-IMAGES/`)
+     - **Static PHP CLI (`SPC`)** (`crazywhalecc/static-php-cli` releases) & **Node.js Active LTS** (`nodejs.org`)
+     - **Ubuntu LTS** (`ubuntu:XX.04` Docker images + `ubuntu-XX.04-arm` runner) & **Debian slim** (`debian:<codename>-slim` runtime container)
+     - **`kcov`** (`SimonKagstrom/kcov`) & **GitHub Actions** (`@vX` major tags across `.github/workflows/*.yml`)
+   - Writes a full **Component & Container Matrix** report to the workflow summary and automatically opens (or updates) a deduplicated `build-update` GitHub Issue whenever any build or pin update is available.
 
 3. **CI & 100% Coverage Gate (`ci.yml` — every push to `main` & pull request)**
    - Runs ShellCheck across every tracked `.sh` file, PHPUnit with PCOV across `src/`, `bin/forge.php`, and `freebsd/router.php`, and BATS under `kcov` across `scripts/lib/` and all 56 platform wrapper scripts — failing CI if any tracked PHP or Bash file drops below **100.0% line coverage**.

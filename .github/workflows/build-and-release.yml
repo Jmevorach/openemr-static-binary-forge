@@ -54,7 +54,7 @@ jobs:
       release_date: ${{ steps.resolve.outputs.release_date }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -65,7 +65,7 @@ jobs:
           tools: composer:v2
 
       - name: Setup Node.js 26
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "26"
 
@@ -92,7 +92,7 @@ jobs:
             --work-dir "/tmp/openemr-stage"
 
       - name: Upload verified OpenEMR PHAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openemr-phar
           path: build/phar/openemr-${{ steps.resolve.outputs.openemr_tag }}.phar
@@ -106,7 +106,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux build prerequisites
         run: |
@@ -116,13 +116,13 @@ jobs:
             file flex git libtool patchelf php-cli pkg-config python3 re2c tar unzip wget xz-utils
 
       - name: Download verified OpenEMR PHAR
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openemr-phar
           path: build/phar
 
       - name: Cache SPC source downloads (linux-amd64)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
           key: spc-dl-linux-amd64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
@@ -146,7 +146,7 @@ jobs:
             --no-docker
 
       - name: Upload Linux amd64 release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bundle-linux_amd64
           path: dist/linux_amd64/*
@@ -160,7 +160,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux ARM64 build prerequisites
         run: |
@@ -170,13 +170,13 @@ jobs:
             file flex git libtool patchelf php-cli pkg-config python3 re2c tar unzip wget xz-utils
 
       - name: Download verified OpenEMR PHAR
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openemr-phar
           path: build/phar
 
       - name: Cache SPC source downloads (linux-arm64)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
           key: spc-dl-linux-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
@@ -200,7 +200,7 @@ jobs:
             --no-docker
 
       - name: Upload Linux arm64 release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bundle-linux_arm64
           path: dist/linux_arm64/*
@@ -214,7 +214,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP on macOS runner
         uses: shivammathur/setup-php@v2
@@ -230,13 +230,13 @@ jobs:
           brew install autoconf automake bison cmake freetype imagemagick jpeg libpng libtool libxml2 libzip pkg-config re2c
 
       - name: Download verified OpenEMR PHAR
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openemr-phar
           path: build/phar
 
       - name: Cache SPC source downloads (macos-arm64)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
           key: spc-dl-macos-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
@@ -259,7 +259,7 @@ jobs:
             --work-dir /tmp/spc-work
 
       - name: Upload macOS arm64 release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bundle-mac_os
           path: dist/mac_os/*
@@ -273,10 +273,10 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download verified OpenEMR PHAR
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openemr-phar
           path: build/phar
@@ -301,7 +301,7 @@ jobs:
               --work-dir /tmp/freebsd-build
 
       - name: Upload FreeBSD amd64 release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bundle-freebsd
           path: dist/freebsd/*
@@ -321,7 +321,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -329,7 +329,7 @@ jobs:
           php-version: "8.6"
 
       - name: Download all 4 platform release bundles
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: bundle-*
           path: release-bundles

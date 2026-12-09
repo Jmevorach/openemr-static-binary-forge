@@ -19,6 +19,10 @@ final readonly class UpstreamVersionChecker
         private HttpClientInterface $httpClient,
         private string $githubApiBase = 'https://api.github.com',
         private string $phpReleasesUrl = 'https://www.php.net/releases/index.php',
+        private string $freebsdVmImagesUrl = 'https://download.freebsd.org/releases/VM-IMAGES/',
+        private string $nodeDistIndexUrl = 'https://nodejs.org/dist/index.json',
+        private string $ubuntuMetaReleaseLtsUrl = 'https://changelogs.ubuntu.com/meta-release-lts',
+        private string $debianStableReleaseUrl = 'https://deb.debian.org/debian/dists/stable/Release',
     ) {
     }
 
@@ -132,6 +136,113 @@ final readonly class UpstreamVersionChecker
         ];
     }
 
+    public function resolveLatestFreebsdRelease(): string
+    {
+        $html = $this->fetchText($this->freebsdVmImagesUrl);
+        if (preg_match_all('/\b(\d+\.\d+)-RELEASE\b/', $html, $matches) < 1) {
+            throw new RuntimeException("Unable to discover FreeBSD releases from {$this->freebsdVmImagesUrl}");
+        }
+
+        $versions = array_values(array_unique($matches[1]));
+        usort($versions, static fn (string $a, string $b): int => version_compare($b, $a));
+        return $versions[0];
+    }
+
+    public function resolveLatestGithubReleaseTag(string $repo): string
+    {
+        $releases = $this->fetchJsonList("{$this->githubApiBase}/repos/{$repo}/releases?per_page=20");
+        $versions = [];
+        foreach ($releases as $release) {
+            if (($release['draft'] ?? false) === true || ($release['prerelease'] ?? false) === true) {
+                continue;
+            }
+            $tag = $release['tag_name'] ?? null;
+            if (is_string($tag) && $tag !== '') {
+                $versions[] = $tag;
+            }
+        }
+
+        if ($versions === []) {
+            throw new RuntimeException("No stable releases found on {$repo}");
+        }
+
+        usort(
+            $versions,
+            static fn (string $a, string $b): int => version_compare(ltrim($b, 'vV'), ltrim($a, 'vV')),
+        );
+        return $versions[0];
+    }
+
+    /**
+     * @return array{major: string, fullVersion: string, codename: string}
+     */
+    public function resolveLatestNodeLts(): array
+    {
+        $entries = $this->fetchJsonList($this->nodeDistIndexUrl);
+        $best = null;
+
+        foreach ($entries as $entry) {
+            $lts = $entry['lts'] ?? false;
+            $version = $entry['version'] ?? null;
+            if ($lts === false || !is_string($lts) || !is_string($version)) {
+                continue;
+            }
+            if (preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $version, $m) !== 1) {
+                continue;
+            }
+            $normalized = "{$m[1]}.{$m[2]}.{$m[3]}";
+            if ($best === null || version_compare($normalized, $best['normalized'], '>')) {
+                $best = [
+                    'major' => $m[1],
+                    'fullVersion' => $version,
+                    'codename' => $lts,
+                    'normalized' => $normalized,
+                ];
+            }
+        }
+
+        if ($best === null) {
+            throw new RuntimeException("Unable to find an Active LTS release in {$this->nodeDistIndexUrl}");
+        }
+
+        return [
+            'major' => $best['major'],
+            'fullVersion' => $best['fullVersion'],
+            'codename' => $best['codename'],
+        ];
+    }
+
+    public function resolveLatestUbuntuLts(): string
+    {
+        $text = $this->fetchText($this->ubuntuMetaReleaseLtsUrl);
+        if (preg_match_all('/^Version:\s*(\d{2}\.04)(?:\.\d+)?\s+LTS\b/m', $text, $matches) < 1) {
+            throw new RuntimeException("Unable to parse Ubuntu LTS versions from {$this->ubuntuMetaReleaseLtsUrl}");
+        }
+
+        $versions = array_values(array_unique($matches[1]));
+        usort($versions, static fn (string $a, string $b): int => version_compare($b, $a));
+        return $versions[0];
+    }
+
+    /**
+     * @return array{codename: string, version: string}
+     */
+    public function resolveLatestDebianStable(): array
+    {
+        $text = $this->fetchText($this->debianStableReleaseUrl);
+        if (preg_match('/^Codename:\s*([a-z0-9]+)\s*$/m', $text, $codeMatch) !== 1) {
+            throw new RuntimeException("Unable to parse Debian stable codename from {$this->debianStableReleaseUrl}");
+        }
+        $version = preg_match('/^Version:\s*([0-9.]+)\s*$/m', $text, $verMatch) === 1
+            ? $verMatch[1]
+            : 'stable';
+
+        return [
+            'codename' => $codeMatch[1],
+            'version' => $version,
+        ];
+    }
+
     /**
      * @return array{
      *   openemrTag: string,
@@ -239,13 +350,16 @@ final readonly class UpstreamVersionChecker
     /**
      * @return array{
      *   needsBuild: bool,
+     *   needsPinUpdate: bool,
+     *   needsAttention: bool,
      *   action: string,
      *   issueUrl: ?string,
      *   latestOpenEmrTag: string,
      *   latestPhpVersion: string,
      *   currentOpenEmrTag: ?string,
      *   currentPhpVersion: ?string,
-     *   reasons: list<string>
+     *   reasons: list<string>,
+     *   reportMarkdown: string
      * }
      */
     public function checkAndNotify(
@@ -253,42 +367,208 @@ final readonly class UpstreamVersionChecker
         string $openEmrRepo = 'openemr/openemr',
         string $phpLine = '8.6',
         bool $dryRun = false,
+        ?string $repoRoot = null,
     ): array {
+        $pins = $repoRoot !== null ? (new RepoPinInventory())->read($repoRoot) : null;
+        $effectivePhpLine = $pins['phpLine'] ?? $phpLine;
+
         $latestOpenEmrTag = $this->resolveOpenEmrTag('latest', $openEmrRepo);
-        $latestPhp = $this->resolvePhpRelease($phpLine);
+        $latestPhp = $this->resolvePhpRelease($effectivePhpLine);
         $forgeState = $this->findLatestPublishedForgeState($forgeRepo, $latestPhp['line']);
 
-        $reasons = [];
-        if ($forgeState === null) {
-            $reasons[] = "No complete published forge release exists yet for PHP {$latestPhp['line']}.";
-        } else {
-            if (
-                version_compare(
-                    ReleaseNaming::dottedOpenEmrVersion($latestOpenEmrTag),
-                    ReleaseNaming::dottedOpenEmrVersion($forgeState['openemrTag']),
-                    '>',
-                )
-            ) {
-                $reasons[] = "New OpenEMR release available: `{$latestOpenEmrTag}` (latest forge release is `{$forgeState['openemrTag']}`).";
-            }
+        $buildReasons = [];
+        $pinReasons = [];
+        $componentRows = [];
 
+        if ($forgeState === null) {
+            $buildReasons[] = "No complete published forge release exists yet for PHP `{$latestPhp['line']}`.";
+            $componentRows[] = [
+                'OpenEMR Release',
+                'None (for `php' . str_replace('.', '', $latestPhp['line']) . '`)',
+                "`{$latestOpenEmrTag}`",
+                'Action needed (build release)',
+            ];
+            $componentRows[] = [
+                "PHP ({$latestPhp['line']} patch)",
+                'None',
+                "`{$latestPhp['version']}`",
+                'Action needed (build release)',
+            ];
+        } else {
+            $openEmrBehind = version_compare(
+                ReleaseNaming::dottedOpenEmrVersion($latestOpenEmrTag),
+                ReleaseNaming::dottedOpenEmrVersion($forgeState['openemrTag']),
+                '>',
+            );
+            if ($openEmrBehind) {
+                $buildReasons[] = "New OpenEMR release available: `{$latestOpenEmrTag}` (latest forge release is `{$forgeState['openemrTag']}`).";
+            }
+            $componentRows[] = [
+                'OpenEMR Release',
+                "`{$forgeState['openemrTag']}` (`{$forgeState['releaseDate']}`)",
+                "`{$latestOpenEmrTag}`",
+                $openEmrBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $phpPatchBehind = false;
             if ($forgeState['phpPatchVersion'] !== null) {
                 if (version_compare($latestPhp['version'], $forgeState['phpPatchVersion'], '>')) {
+                    $phpPatchBehind = true;
                     $secSuffix = $latestPhp['isSecurity'] ? ' (security release)' : '';
-                    $reasons[] = "New PHP patch version available: `{$latestPhp['version']}`{$secSuffix} (latest forge release built `{$forgeState['phpPatchVersion']}`).";
+                    $buildReasons[] = "New PHP patch version available: `{$latestPhp['version']}`{$secSuffix} (latest forge release built `{$forgeState['phpPatchVersion']}`).";
                 }
             } elseif (
                 $latestPhp['releaseDateYmd'] !== null
                 && $latestPhp['releaseDateYmd'] > $forgeState['chronologicalDate']
             ) {
+                $phpPatchBehind = true;
                 $secSuffix = $latestPhp['isSecurity'] ? ' (security release)' : '';
-                $reasons[] = "New PHP patch version `{$latestPhp['version']}`{$secSuffix} was released after the latest forge build date (`{$forgeState['releaseDate']}`).";
+                $buildReasons[] = "New PHP patch version `{$latestPhp['version']}`{$secSuffix} was released after the latest forge build date (`{$forgeState['releaseDate']}`).";
+            }
+
+            $currentPhpLabel = $forgeState['phpPatchVersion'] !== null
+                ? "`{$forgeState['phpPatchVersion']}`"
+                : "`{$latestPhp['line']}.x` (built `{$forgeState['releaseDate']}`)";
+            $latestPhpLabel = "`{$latestPhp['version']}`" . ($latestPhp['isSecurity'] ? ' (security)' : '');
+            $componentRows[] = [
+                "PHP ({$latestPhp['line']} patch)",
+                $currentPhpLabel,
+                $latestPhpLabel,
+                $phpPatchBehind ? 'Update available' : 'Up to date',
+            ];
+        }
+
+        $fingerprintParts = [
+            "openemr={$latestOpenEmrTag}",
+            "php={$latestPhp['version']}",
+        ];
+
+        if ($latestPhp['newestSupportedLine'] !== null) {
+            $pinReasons[] = "New stable PHP major.minor series available: `{$latestPhp['newestSupportedLine']}` (repo defaults to `{$latestPhp['line']}`).";
+            $fingerprintParts[] = "phpline={$latestPhp['newestSupportedLine']}";
+            $componentRows[] = [
+                'PHP Series Line',
+                "`{$latestPhp['line']}`",
+                "`{$latestPhp['newestSupportedLine']}`",
+                'Newer series available',
+            ];
+        } else {
+            $componentRows[] = [
+                'PHP Series Line',
+                "`{$latestPhp['line']}`",
+                "`{$latestPhp['line']}`",
+                'Up to date',
+            ];
+        }
+
+        if ($pins !== null) {
+            $latestFreebsd = $this->resolveLatestFreebsdRelease();
+            $freebsdBehind = version_compare($latestFreebsd, $pins['freebsdVersion'], '>');
+            if ($freebsdBehind) {
+                $pinReasons[] = "New FreeBSD release available: `{$latestFreebsd}` (repo pins `{$pins['freebsdVersion']}` in `.github/workflows/build-and-release.yml` and `scripts/lib/freebsd_vm.sh`).";
+            }
+            $fingerprintParts[] = "freebsd={$latestFreebsd}";
+            $componentRows[] = [
+                'FreeBSD VM Image',
+                "`{$pins['freebsdVersion']}`",
+                "`{$latestFreebsd}`",
+                $freebsdBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestSpc = $this->resolveLatestGithubReleaseTag('crazywhalecc/static-php-cli');
+            $spcBehind = version_compare(ltrim($latestSpc, 'vV'), ltrim($pins['spcVersion'], 'vV'), '>');
+            if ($spcBehind) {
+                $pinReasons[] = "New Static PHP CLI (SPC) release available: `{$latestSpc}` (repo pins `{$pins['spcVersion']}` in `.github/workflows/build-and-release.yml` and `scripts/lib/build_spc.sh`).";
+            }
+            $fingerprintParts[] = "spc={$latestSpc}";
+            $componentRows[] = [
+                'Static PHP CLI (SPC)',
+                "`{$pins['spcVersion']}`",
+                "`{$latestSpc}`",
+                $spcBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestNode = $this->resolveLatestNodeLts();
+            $nodeBehind = version_compare($latestNode['major'], $pins['nodeMajor'], '>');
+            if ($nodeBehind) {
+                $pinReasons[] = "New Node.js Active LTS major available: `{$latestNode['major']}` (`{$latestNode['fullVersion']}`, {$latestNode['codename']}; repo pins `{$pins['nodeMajor']}` in `.github/workflows/build-and-release.yml` and `config/Dockerfile.linux-builder`).";
+            }
+            $fingerprintParts[] = "node={$latestNode['major']}";
+            $componentRows[] = [
+                'Node.js Active LTS',
+                "`{$pins['nodeMajor']}.x`",
+                "`{$latestNode['major']}.x` (`{$latestNode['fullVersion']}` {$latestNode['codename']})",
+                $nodeBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestUbuntu = $this->resolveLatestUbuntuLts();
+            $ubuntuDockerBehind = version_compare($latestUbuntu, $pins['ubuntuRelease'], '>');
+            $ubuntuArmBehind = version_compare($latestUbuntu, $pins['ubuntuArmRunner'], '>');
+            if ($ubuntuDockerBehind || $ubuntuArmBehind) {
+                $pinReasons[] = "New Ubuntu LTS available: `{$latestUbuntu}` (Docker base pins `ubuntu:{$pins['ubuntuRelease']}`, ARM64 runner pins `ubuntu-{$pins['ubuntuArmRunner']}-arm`).";
+            }
+            $fingerprintParts[] = "ubuntu={$latestUbuntu}";
+            $componentRows[] = [
+                'Ubuntu LTS (Docker & ARM64 Runner)',
+                "`ubuntu:{$pins['ubuntuRelease']}` / `ubuntu-{$pins['ubuntuArmRunner']}-arm`",
+                "`ubuntu:{$latestUbuntu}`",
+                ($ubuntuDockerBehind || $ubuntuArmBehind) ? 'Update available' : 'Up to date',
+            ];
+
+            $latestDebian = $this->resolveLatestDebianStable();
+            $debianDiff = $latestDebian['codename'] !== $pins['debianCodename'];
+            if ($debianDiff) {
+                $pinReasons[] = "Debian stable codename changed to `{$latestDebian['codename']}` (Debian `{$latestDebian['version']}`; `linux_*/Dockerfile` pins `debian:{$pins['debianCodename']}-slim`).";
+            }
+            $fingerprintParts[] = "debian={$latestDebian['codename']}";
+            $componentRows[] = [
+                'Debian Slim Runtime Container',
+                "`debian:{$pins['debianCodename']}-slim`",
+                "`debian:{$latestDebian['codename']}-slim` (`{$latestDebian['version']}`)",
+                $debianDiff ? 'Update available' : 'Up to date',
+            ];
+
+            $latestKcov = $this->resolveLatestGithubReleaseTag('SimonKagstrom/kcov');
+            $kcovBehind = version_compare(ltrim($latestKcov, 'vV'), ltrim($pins['kcovTag'], 'vV'), '>');
+            if ($kcovBehind) {
+                $pinReasons[] = "New kcov release available: `{$latestKcov}` (CI pins `{$pins['kcovTag']}` in `.github/workflows/ci.yml`).";
+            }
+            $fingerprintParts[] = "kcov={$latestKcov}";
+            $componentRows[] = [
+                'kcov Coverage Engine',
+                "`{$pins['kcovTag']}`",
+                "`{$latestKcov}`",
+                $kcovBehind ? 'Update available' : 'Up to date',
+            ];
+
+            foreach ($pins['githubActions'] as $actionRepo => $pinnedMajor) {
+                $latestActionTag = $this->resolveLatestGithubReleaseTag($actionRepo);
+                $latestMajor = explode('.', ltrim($latestActionTag, 'vV'))[0];
+                $actionBehind = version_compare($latestMajor, $pinnedMajor, '>');
+                if ($actionBehind) {
+                    $pinReasons[] = "New major version of GitHub Action `{$actionRepo}` available: `v{$latestMajor}` (`{$latestActionTag}`; workflows pin `@v{$pinnedMajor}`).";
+                }
+                $fingerprintParts[] = "action:{$actionRepo}=v{$latestMajor}";
+                $componentRows[] = [
+                    "Action `{$actionRepo}`",
+                    "`@v{$pinnedMajor}`",
+                    "`@v{$latestMajor}` (`{$latestActionTag}`)",
+                    $actionBehind ? 'Update available' : 'Up to date',
+                ];
             }
         }
 
-        if ($reasons === []) {
+        $needsBuild = $buildReasons !== [];
+        $needsPinUpdate = $pinReasons !== [];
+        $allReasons = array_merge($buildReasons, $pinReasons);
+        $reportTable = $this->renderComponentTable($componentRows);
+
+        if ($allReasons === []) {
+            $cleanReport = "## Monthly Upstream & Toolchain Report\n\nAll published binaries, OS images, containers, and build-tool pins are up to date.\n\n{$reportTable}";
             return [
                 'needsBuild' => false,
+                'needsPinUpdate' => false,
+                'needsAttention' => false,
                 'action' => 'up_to_date',
                 'issueUrl' => null,
                 'latestOpenEmrTag' => $latestOpenEmrTag,
@@ -296,90 +576,118 @@ final readonly class UpstreamVersionChecker
                 'currentOpenEmrTag' => $forgeState['openemrTag'],
                 'currentPhpVersion' => $forgeState['phpPatchVersion'],
                 'reasons' => [],
+                'reportMarkdown' => $cleanReport,
             ];
         }
 
-        $marker = self::buildMarker($latestOpenEmrTag, $latestPhp['version']);
-        $title = "New upstream release available: OpenEMR {$latestOpenEmrTag} / PHP {$latestPhp['version']}";
+        $marker = self::buildMarkerFromParts($fingerprintParts);
+        $title = $this->buildIssueTitle($needsBuild, $needsPinUpdate, $latestOpenEmrTag, $latestPhp['version']);
         $body = $this->renderIssueBody(
             $forgeRepo,
             $latestOpenEmrTag,
-            $latestPhp,
-            $forgeState,
-            $reasons,
+            $latestPhp['line'],
+            $allReasons,
+            $reportTable,
+            $needsBuild,
             $marker,
         );
 
         if ($dryRun) {
             return [
-                'needsBuild' => true,
+                'needsBuild' => $needsBuild,
+                'needsPinUpdate' => $needsPinUpdate,
+                'needsAttention' => true,
                 'action' => 'dry_run',
                 'issueUrl' => null,
                 'latestOpenEmrTag' => $latestOpenEmrTag,
                 'latestPhpVersion' => $latestPhp['version'],
                 'currentOpenEmrTag' => $forgeState['openemrTag'] ?? null,
                 'currentPhpVersion' => $forgeState['phpPatchVersion'] ?? null,
-                'reasons' => $reasons,
+                'reasons' => $allReasons,
+                'reportMarkdown' => $body,
             ];
         }
 
         [$action, $issueUrl] = $this->upsertTrackingIssue($forgeRepo, $title, $body, $marker);
 
         return [
-            'needsBuild' => true,
+            'needsBuild' => $needsBuild,
+            'needsPinUpdate' => $needsPinUpdate,
+            'needsAttention' => true,
             'action' => $action,
             'issueUrl' => $issueUrl,
             'latestOpenEmrTag' => $latestOpenEmrTag,
             'latestPhpVersion' => $latestPhp['version'],
             'currentOpenEmrTag' => $forgeState['openemrTag'] ?? null,
             'currentPhpVersion' => $forgeState['phpPatchVersion'] ?? null,
-            'reasons' => $reasons,
+            'reasons' => $allReasons,
+            'reportMarkdown' => $body,
         ];
     }
 
     public static function buildMarker(string $openEmrTag, string $phpPatchVersion): string
     {
-        return self::MARKER_PREFIX . "openemr={$openEmrTag};php={$phpPatchVersion} -->";
+        return self::buildMarkerFromParts([
+            "openemr={$openEmrTag}",
+            "php={$phpPatchVersion}",
+        ]);
     }
 
     /**
-     * @param array{
-     *   line: string,
-     *   version: string,
-     *   releaseDateYmd: ?string,
-     *   isSecurity: bool,
-     *   newestSupportedLine: ?string
-     * } $latestPhp
-     * @param array{
-     *   openemrTag: string,
-     *   releaseDate: string,
-     *   chronologicalDate: string,
-     *   phpPatchVersion: ?string
-     * }|null $forgeState
+     * @param list<string> $parts
+     */
+    public static function buildMarkerFromParts(array $parts): string
+    {
+        return self::MARKER_PREFIX . implode(';', $parts) . ' -->';
+    }
+
+    private function buildIssueTitle(
+        bool $needsBuild,
+        bool $needsPinUpdate,
+        string $latestOpenEmrTag,
+        string $latestPhpVersion,
+    ): string {
+        if ($needsBuild && $needsPinUpdate) {
+            return "Monthly Forge Report: OpenEMR {$latestOpenEmrTag} / PHP {$latestPhpVersion} + toolchain updates available";
+        }
+        if ($needsBuild) {
+            return "New upstream release available: OpenEMR {$latestOpenEmrTag} / PHP {$latestPhpVersion}";
+        }
+        return 'Monthly Forge Report: FreeBSD / container / toolchain updates available';
+    }
+
+    /**
+     * @param list<array{0: string, 1: string, 2: string, 3: string}> $rows
+     */
+    private function renderComponentTable(array $rows): string
+    {
+        $lines = [
+            '| Component | Current Forge / Repo Pin | Latest Upstream | Status |',
+            '|-----------|--------------------------|-----------------|--------|',
+        ];
+        foreach ($rows as [$name, $current, $latest, $status]) {
+            $lines[] = "| **{$name}** | {$current} | {$latest} | {$status} |";
+        }
+        return implode("\n", $lines) . "\n";
+    }
+
+    /**
      * @param list<string> $reasons
      */
     private function renderIssueBody(
         string $forgeRepo,
         string $latestOpenEmrTag,
-        array $latestPhp,
-        ?array $forgeState,
+        string $phpLine,
         array $reasons,
+        string $reportTable,
+        bool $needsBuild,
         string $marker,
     ): string {
-        $currentSummary = $forgeState === null
-            ? 'None found'
-            : sprintf(
-                '`%s` (date `%s`, PHP `%s`)',
-                $forgeState['openemrTag'],
-                $forgeState['releaseDate'],
-                $forgeState['phpPatchVersion'] ?? "{$latestPhp['line']}.x",
-            );
-
         $lines = [
             $marker,
-            '## Upstream Version Update Detected',
+            '## Monthly Upstream & Toolchain Report',
             '',
-            'The monthly upstream version check detected newer upstream releases ready for static binary builds:',
+            'The automated upstream check detected updates across monitored releases, OS images, containers, or build tools:',
             '',
         ];
 
@@ -387,29 +695,26 @@ final readonly class UpstreamVersionChecker
             $lines[] = "- {$reason}";
         }
 
-        if ($latestPhp['newestSupportedLine'] !== null) {
-            $lines[] = "- *Note*: PHP `{$latestPhp['newestSupportedLine']}` is also available upstream (this forge currently tracks PHP `{$latestPhp['line']}` to match `openemr/openemr` `docker/binary`).";
-        }
+        $lines[] = '';
+        $lines[] = '### Component & Container Matrix';
+        $lines[] = '';
+        $lines[] = rtrim($reportTable);
 
-        $workflowUrl = "https://github.com/{$forgeRepo}/actions/workflows/build-and-release.yml";
-        $lines = array_merge($lines, [
-            '',
-            '### Version Summary',
-            '',
-            "- **Latest Upstream OpenEMR**: `{$latestOpenEmrTag}`",
-            "- **Latest Upstream PHP ({$latestPhp['line']} line)**: `{$latestPhp['version']}`" . ($latestPhp['isSecurity'] ? ' (**security release**)' : ''),
-            "- **Latest Published Forge Build**: {$currentSummary}",
-            '',
-            '### How to Build & Publish All Platforms',
-            '',
-            "Run the parallel workflow manually from the [GitHub Actions tab]({$workflowUrl}) or via GitHub CLI:",
-            '',
-            '```bash',
-            "gh workflow run build-and-release.yml --repo {$forgeRepo} \\",
-            "  -f openemr_version={$latestOpenEmrTag} \\",
-            "  -f php_version={$latestPhp['line']}",
-            '```',
-        ]);
+        if ($needsBuild) {
+            $workflowUrl = "https://github.com/{$forgeRepo}/actions/workflows/build-and-release.yml";
+            $lines = array_merge($lines, [
+                '',
+                '### How to Build & Publish All Platforms',
+                '',
+                "Run the parallel workflow manually from the [GitHub Actions tab]({$workflowUrl}) or via GitHub CLI:",
+                '',
+                '```bash',
+                "gh workflow run build-and-release.yml --repo {$forgeRepo} \\",
+                "  -f openemr_version={$latestOpenEmrTag} \\",
+                "  -f php_version={$phpLine}",
+                '```',
+            ]);
+        }
 
         return implode("\n", $lines) . "\n";
     }
@@ -459,7 +764,7 @@ final readonly class UpstreamVersionChecker
                 "{$this->githubApiBase}/repos/{$forgeRepo}/issues/{$issueNumber}/comments",
                 [],
                 (string) json_encode(
-                    ['body' => "Updated issue for newer upstream target: **{$title}**."],
+                    ['body' => "Updated monthly report for newer upstream changes: **{$title}**."],
                     JSON_THROW_ON_ERROR,
                 ),
             );
@@ -505,7 +810,7 @@ final readonly class UpstreamVersionChecker
                 [
                     'name' => self::ISSUE_LABEL,
                     'color' => '0e8a16',
-                    'description' => 'Automated upstream OpenEMR or PHP version update notification',
+                    'description' => 'Automated upstream OpenEMR, PHP, FreeBSD, container, or toolchain update notification',
                 ],
                 JSON_THROW_ON_ERROR,
             ),
@@ -523,6 +828,16 @@ final readonly class UpstreamVersionChecker
         $url = "{$this->githubApiBase}/repos/{$openEmrRepo}/contents/tests?ref=" . rawurlencode($tag);
         $response = $this->httpClient->request('GET', $url);
         return $response->statusCode === 200;
+    }
+
+    private function fetchText(string $url): string
+    {
+        $response = $this->httpClient->request('GET', $url, ['Accept' => 'text/plain, text/html, */*']);
+        if ($response->statusCode < 200 || $response->statusCode >= 300) {
+            throw new RuntimeException("GET {$url} failed with HTTP {$response->statusCode}");
+        }
+
+        return $response->body;
     }
 
     /**

@@ -113,7 +113,7 @@ Commands:
   resolve-versions         [--openemr <tag|latest>] [--php <ver>] [--freebsd <ver>] [--date <MMDDYYYY>] [--openemr-repo <repo>] [--github-output <file>]
   render-release-notes     --target <id> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>]
   publish-releases         --artifacts-dir <dir> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>] [--dry-run] [--summary-file <path>]
-  check-upstream-updates   [--php-line <8.6>] [--repo <owner/repo>] [--openemr-repo <owner/repo>] [--dry-run] [--github-output <file>]
+  check-upstream-updates   [--php-line <8.6>] [--repo <owner/repo>] [--openemr-repo <owner/repo>] [--repo-root <dir>] [--summary-file <path>] [--dry-run] [--github-output <file>]
   assert-coverage          --repo-root <dir> --php-clover <xml> --bash-cobertura <xml>
 HELP;
         fwrite($this->stdout, $help . "\n");
@@ -274,15 +274,23 @@ HELP;
         $phpLine = self::optionalString($options, 'php-line') ?? '8.6';
         $forgeRepo = self::optionalString($options, 'repo') ?? ReleaseNotesRenderer::DEFAULT_REPO;
         $openEmrRepo = self::optionalString($options, 'openemr-repo') ?? 'openemr/openemr';
+        $repoRoot = self::optionalString($options, 'repo-root');
         $dryRun = ($options['dry-run'] ?? false) === true;
 
         $checker = new UpstreamVersionChecker($this->httpClient);
-        $outcome = $checker->checkAndNotify($forgeRepo, $openEmrRepo, $phpLine, $dryRun);
+        $outcome = $checker->checkAndNotify($forgeRepo, $openEmrRepo, $phpLine, $dryRun, $repoRoot);
+
+        $summaryFile = self::optionalString($options, 'summary-file');
+        if ($summaryFile !== null && $summaryFile !== '') {
+            file_put_contents($summaryFile, $outcome['reportMarkdown'], FILE_APPEND);
+        }
 
         $ghOutput = self::optionalString($options, 'github-output');
         if ($ghOutput !== null && $ghOutput !== '') {
             $lines = [
                 'needs_build=' . ($outcome['needsBuild'] ? 'true' : 'false'),
+                'needs_pin_update=' . ($outcome['needsPinUpdate'] ? 'true' : 'false'),
+                'needs_attention=' . ($outcome['needsAttention'] ? 'true' : 'false'),
                 "action={$outcome['action']}",
                 "latest_openemr_tag={$outcome['latestOpenEmrTag']}",
                 "latest_php_version={$outcome['latestPhpVersion']}",

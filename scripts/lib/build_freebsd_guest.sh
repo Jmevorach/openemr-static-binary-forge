@@ -34,18 +34,29 @@ forge_install_freebsd_packages() {
 
     local pkgs=(autoconf automake bash bison bzip2 curl freetype2 gettext-runtime gettext-tools git gmake icu ImageMagick7 libiconv libjpeg-turbo libsodium libtool libxml2 libxslt libzip oniguruma openldap26-client openssl pkgconf png re2c sqlite3 webp wget)
     if [[ "${need_staging}" == "1" ]]; then
-        pkgs+=(php83 php83-extensions php83-zlib php83-zip php83-composer node npm)
-    else
-        pkgs+=(php83 php83-phar php83-zlib)
+        pkgs+=(node npm)
     fi
 
     "${pkg_bin}" update
     "${pkg_bin}" install -y "${pkgs[@]}"
+}
 
-    local local_bin_dir="${FORGE_LOCAL_BIN_DIR:-/usr/local/bin}"
-    if [[ ! -x "${local_bin_dir}/php" && -x "${local_bin_dir}/php83" ]]; then
-        ln -sf "${local_bin_dir}/php83" "${local_bin_dir}/php"
+forge_ensure_composer_phar() {
+    local work_dir="$1"
+    local php_bin="$2"
+    if [[ -n "${FORGE_COMPOSER_BIN:-}" && -x "${FORGE_COMPOSER_BIN}" ]]; then
+        printf "%s\n" "${FORGE_COMPOSER_BIN}"
+        return 0
     fi
+    local curl_bin="${FORGE_CURL_BIN:-curl}"
+    local composer_phar="${work_dir}/composer.phar"
+    local composer_wrap="${work_dir}/composer-wrap.sh"
+    mkdir -p "${work_dir}"
+    local dl_cmd=("${curl_bin}" -fsSL -o "${composer_phar}" "${FORGE_COMPOSER_PHAR_URL:-https://getcomposer.org/download/latest-stable/composer.phar}")
+    forge_retry 3 "${FORGE_RETRY_DELAY:-3}" "${dl_cmd[@]}"
+    printf "#!/bin/sh\nexec \"%s\" \"%s\" \"\$@\"\n" "${php_bin}" "${composer_phar}" > "${composer_wrap}"
+    chmod +x "${composer_wrap}"
+    printf "%s\n" "${composer_wrap}"
 }
 
 forge_stage_pecl_extension() {
@@ -139,16 +150,6 @@ forge_build_freebsd_native() {
         forge_install_freebsd_packages "${need_staging}"
     fi
 
-    local phar_file="${work_dir}/openemr-${openemr_tag}.phar"
-    if [[ "${need_staging}" == "0" ]]; then
-        if [[ "${existing_phar}" != "${phar_file}" ]]; then
-            cp -f "${existing_phar}" "${phar_file}"
-        fi
-        "${FORGE_PHP_BIN:-php}" -d memory_limit=2048M -d phar.readonly=0 "${repo_root}/bin/forge.php" verify-phar --phar "${phar_file}" --tag "${openemr_tag}"
-    else
-        forge_stage_and_build_phar "${openemr_tag}" "${phar_file}" "${work_dir}/stage"
-    fi
-
     local php_patch
     php_patch="$(forge_resolve_php_patch_version "${php_input}")"
     local php_tarball="${work_dir}/php-${php_patch}.tar.xz"
@@ -187,12 +188,24 @@ forge_build_freebsd_native() {
     "${gmake_bin}" install
     cd "${prev_pwd}"
 
+    local built_php_cli="${php_install_dir}/bin/php"
+    local phar_file="${work_dir}/openemr-${openemr_tag}.phar"
+    if [[ "${need_staging}" == "0" ]]; then
+        if [[ "${existing_phar}" != "${phar_file}" ]]; then
+            cp -f "${existing_phar}" "${phar_file}"
+        fi
+    else
+        local composer_cmd_bin
+        composer_cmd_bin="$(forge_ensure_composer_phar "${work_dir}" "${built_php_cli}")"
+        FORGE_PHP_BIN="${built_php_cli}" FORGE_COMPOSER_BIN="${composer_cmd_bin}" forge_stage_and_build_phar "${openemr_tag}" "${phar_file}" "${work_dir}/stage"
+    fi
+
     local dist_name="openemr-${openemr_tag}-freebsd-${norm_arch}"
     local dist_dir="${work_dir}/${dist_name}"
     rm -rf "${dist_dir}"
     mkdir -p "${dist_dir}/bin" "${dist_dir}/lib"
 
-    cp -f "${php_install_dir}/bin/php" "${dist_dir}/bin/php"
+    cp -f "${built_php_cli}" "${dist_dir}/bin/php"
     cp -f "${php_install_dir}/bin/php-cgi" "${dist_dir}/bin/php-cgi"
     cp -f "${php_install_dir}/sbin/php-fpm" "${dist_dir}/bin/php-fpm"
     chmod +x "${dist_dir}/bin/php" "${dist_dir}/bin/php-cgi" "${dist_dir}/bin/php-fpm"

@@ -13,6 +13,7 @@ use OpenEMR\StaticBinaryForge\ProcessRunnerInterface;
 use OpenEMR\StaticBinaryForge\ReleaseNaming;
 use OpenEMR\StaticBinaryForge\ReleaseNotesRenderer;
 use OpenEMR\StaticBinaryForge\ReleasePublisher;
+use OpenEMR\StaticBinaryForge\RepoPinInventory;
 use OpenEMR\StaticBinaryForge\UpstreamVersionChecker;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -246,11 +247,11 @@ final class ReleaseAndUpstreamTest extends TestCase
         $exactPhp = $checker->resolvePhpRelease('8.5.12');
         $this->assertSame('8.5.12', $exactPhp['version']);
 
-        // 1. Dry-run when legacy release needs both OpenEMR + PHP update
+        // 1. Dry-run when legacy release needs OpenEMR, PHP patch, and PHP series update
         $dry = $checker->checkAndNotify('o/r', 'openemr/openemr', '8.5', true);
         $this->assertTrue($dry['needsBuild']);
         $this->assertSame('dry_run', $dry['action']);
-        $this->assertCount(2, $dry['reasons']);
+        $this->assertCount(3, $dry['reasons']);
 
         // 2. Live run creates new issue
         $created = $checker->checkAndNotify('o/r', 'openemr/openemr', '8.5', false);
@@ -258,7 +259,11 @@ final class ReleaseAndUpstreamTest extends TestCase
         $this->assertSame('https://github.com/o/r/issues/10', $created['issueUrl']);
 
         // 3. Deduplication: open issue with exact marker -> already_open
-        $exactMarker = UpstreamVersionChecker::buildMarker('v8_6_0', '8.5.13');
+        $exactMarker = UpstreamVersionChecker::buildMarkerFromParts([
+            'openemr=v8_6_0',
+            'php=8.5.13',
+            'phpline=8.6',
+        ]);
         $openIssues = [
             ['number' => 5, 'body' => 'unrelated issue', 'html_url' => 'https://github.com/o/r/issues/5'],
             ['number' => 10, 'body' => $exactMarker . "\nBody", 'html_url' => 'https://github.com/o/r/issues/10'],
@@ -274,6 +279,7 @@ final class ReleaseAndUpstreamTest extends TestCase
         $this->assertSame('updated', $updated['action']);
 
         // 5. Explicit PHP Patch Version in forge release body: test older PHP patch & up_to_date
+        $phpPayload['supported_versions'] = ['8.4', '8.5'];
         $v860Amd = array_map(static fn (string $n): array => ['name' => $n], ReleaseNaming::expectedAssets(ReleaseNaming::target('linux_amd64'), 'v8_6_0'));
         $v860Arm = array_map(static fn (string $n): array => ['name' => $n], ReleaseNaming::expectedAssets(ReleaseNaming::target('linux_arm64'), 'v8_6_0'));
         $forgeReleasesLegacy = [
@@ -311,6 +317,164 @@ final class ReleaseAndUpstreamTest extends TestCase
         $emptyForge = $checkerNoUrl->checkAndNotify('o/r', 'openemr/openemr', '8.5', false);
         $this->assertTrue($emptyForge['needsBuild']);
         $this->assertSame('', $emptyForge['issueUrl']);
+    }
+
+    public function testRepoPinInventoryAndFullMonthlyToolchainReport(): void
+    {
+        $realRepoRoot = dirname(__DIR__, 2);
+        $inventory = new RepoPinInventory();
+        $realPins = $inventory->read($realRepoRoot);
+        $this->assertSame('8.6', $realPins['phpLine']);
+        $this->assertSame('15.1', $realPins['freebsdVersion']);
+        $this->assertSame('3.0.0', $realPins['spcVersion']);
+        $this->assertSame('26', $realPins['nodeMajor']);
+        $this->assertSame('26.04', $realPins['ubuntuRelease']);
+        $this->assertSame('trixie', $realPins['debianCodename']);
+        $this->assertSame('v43', $realPins['kcovTag']);
+        $this->assertArrayHasKey('actions/checkout', $realPins['githubActions']);
+
+        // Missing file and unparseable regex error branches on RepoPinInventory
+        try {
+            $inventory->read($this->tempDir . '/missing-repo');
+            $this->fail('Expected missing config file failure');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('not found', $e->getMessage());
+        }
+
+        mkdir($this->tempDir . '/bad-repo/.github/workflows', 0755, true);
+        mkdir($this->tempDir . '/bad-repo/config', 0755, true);
+        mkdir($this->tempDir . '/bad-repo/linux_amd64', 0755, true);
+        file_put_contents($this->tempDir . '/bad-repo/.github/workflows/build-and-release.yml', 'invalid');
+        file_put_contents($this->tempDir . '/bad-repo/.github/workflows/check-upstream-versions.yml', '');
+        file_put_contents($this->tempDir . '/bad-repo/.github/workflows/ci.yml', '');
+        file_put_contents($this->tempDir . '/bad-repo/config/Dockerfile.linux-builder', '');
+        file_put_contents($this->tempDir . '/bad-repo/linux_amd64/Dockerfile', '');
+        try {
+            $inventory->read($this->tempDir . '/bad-repo');
+            $this->fail('Expected parse failure');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Unable to parse', $e->getMessage());
+        }
+
+        // Test full pin & container check: case A where forge release is current, but ALL repo pins have updates
+        $v860Amd = array_map(
+            static fn (string $n): array => ['name' => $n],
+            ReleaseNaming::expectedAssets(ReleaseNaming::target('linux_amd64'), 'v8_6_0'),
+        );
+        $v860Arm = array_map(
+            static fn (string $n): array => ['name' => $n],
+            ReleaseNaming::expectedAssets(ReleaseNaming::target('linux_arm64'), 'v8_6_0'),
+        );
+
+        $newerToolchainsHttp = $this->makeHttp(static function (string $method, string $url) use ($v860Amd, $v860Arm): HttpResponse {
+            if (str_contains($url, '/repos/openemr/openemr/releases')) {
+                return new HttpResponse(200, '[{"tag_name":"v8_6_0"}]');
+            }
+            if (str_contains($url, '/contents/tests')) {
+                return new HttpResponse(200, '[]');
+            }
+            if (str_contains($url, 'php.net')) {
+                return new HttpResponse(200, '{"version":"8.6.0","supported_versions":["8.5","8.6","8.7"]}');
+            }
+            if (str_contains($url, '/repos/o/r/releases')) {
+                return new HttpResponse(200, (string) json_encode([
+                    ['draft' => false, 'tag_name' => 'linux_amd64-php86-openemr-v8_6_0-amd64-12092026', 'assets' => $v860Amd, 'body' => "PHP Patch Version: 8.6.0\n"],
+                    ['draft' => false, 'tag_name' => 'linux_arm64-php86-openemr-v8_6_0-arm64-12092026', 'assets' => $v860Arm, 'body' => "PHP Patch Version: 8.6.0\n"],
+                ]));
+            }
+            if (str_contains($url, 'freebsd.org')) {
+                return new HttpResponse(200, '<a href="15.1-RELEASE/">15.1-RELEASE</a><a href="15.2-RELEASE/">15.2-RELEASE</a>');
+            }
+            if (str_contains($url, 'static-php-cli/releases')) {
+                return new HttpResponse(200, '[{"draft":true,"tag_name":"4.0.0"},{"tag_name":"3.1.0"}]');
+            }
+            if (str_contains($url, 'nodejs.org')) {
+                return new HttpResponse(200, '[{"version":"v29.0.0","lts":false},{"version":"bad","lts":"X"},{"version":"v28.1.0","lts":"Neon"}]');
+            }
+            if (str_contains($url, 'changelogs.ubuntu.com')) {
+                return new HttpResponse(200, "Version: 26.04.1 LTS\nVersion: 28.04 LTS\n");
+            }
+            if (str_contains($url, 'deb.debian.org')) {
+                return new HttpResponse(200, "Version: 14.0\nCodename: forky\n");
+            }
+            if (str_contains($url, 'SimonKagstrom/kcov/releases')) {
+                return new HttpResponse(200, '[{"tag_name":"v44"}]');
+            }
+            return new HttpResponse(200, '[{"tag_name":"v99.0.0"}]');
+        });
+
+        $pinOnly = (new UpstreamVersionChecker($newerToolchainsHttp))->checkAndNotify(
+            'o/r',
+            'openemr/openemr',
+            '8.6',
+            true,
+            $realRepoRoot,
+        );
+        $this->assertFalse($pinOnly['needsBuild']);
+        $this->assertTrue($pinOnly['needsPinUpdate']);
+        $this->assertTrue($pinOnly['needsAttention']);
+        $this->assertStringContainsString('15.2', $pinOnly['reportMarkdown']);
+        $this->assertStringContainsString('ubuntu:28.04', $pinOnly['reportMarkdown']);
+        $this->assertStringContainsString('forky', $pinOnly['reportMarkdown']);
+
+        // Case B: both build AND pin updates -> combined issue title
+        $bothHttp = $this->makeHttp(static function (string $method, string $url) use ($newerToolchainsHttp): HttpResponse {
+            if (str_contains($url, '/repos/o/r/releases')) {
+                return new HttpResponse(200, '[]');
+            }
+            return $newerToolchainsHttp->request($method, $url);
+        });
+        $both = (new UpstreamVersionChecker($bothHttp))->checkAndNotify('o/r', 'openemr/openemr', '8.6', true, $realRepoRoot);
+        $this->assertTrue($both['needsBuild']);
+        $this->assertTrue($both['needsPinUpdate']);
+
+        // Debian Release file without optional Version: line falls back to 'stable'
+        $noVerDebian = (new UpstreamVersionChecker(
+            $this->makeHttp(static fn (): HttpResponse => new HttpResponse(200, "Codename: trixie\n")),
+        ))->resolveLatestDebianStable();
+        $this->assertSame('stable', $noVerDebian['version']);
+
+        // Error branches on each new resolver
+        $emptyTextChecker = new UpstreamVersionChecker(
+            $this->makeHttp(static fn (): HttpResponse => new HttpResponse(200, 'nothing here')),
+        );
+        foreach ([
+            static fn () => $emptyTextChecker->resolveLatestFreebsdRelease(),
+            static fn () => $emptyTextChecker->resolveLatestUbuntuLts(),
+            static fn () => $emptyTextChecker->resolveLatestDebianStable(),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('Expected parse failure');
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $http500Checker = new UpstreamVersionChecker(
+            $this->makeHttp(static fn (): HttpResponse => new HttpResponse(500, '')),
+        );
+        try {
+            $http500Checker->resolveLatestFreebsdRelease();
+            $this->fail('Expected HTTP 500 failure');
+        } catch (RuntimeException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $emptyJsonListChecker = new UpstreamVersionChecker(
+            $this->makeHttp(static fn (): HttpResponse => new HttpResponse(200, '[]')),
+        );
+        foreach ([
+            static fn () => $emptyJsonListChecker->resolveLatestGithubReleaseTag('a/b'),
+            static fn () => $emptyJsonListChecker->resolveLatestNodeLts(),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('Expected empty list failure');
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function testUpstreamVersionCheckerErrorBranches(): void

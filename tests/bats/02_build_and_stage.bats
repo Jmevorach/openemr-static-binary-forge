@@ -263,13 +263,17 @@ EOF
     [ "$status" -eq 1 ]
 
     source "${REPO_ROOT}/scripts/lib/build_freebsd_guest.sh"
-    [ "$(forge_resolve_php_patch_version 8.5.13)" = "8.5.13" ]
+    [ "$(forge_resolve_php_patch_version 8.6.0)" = "8.6.0" ]
     [ "$(forge_resolve_php_patch_version 8.5)" = "8.5.13" ]
     run forge_resolve_php_patch_version bad
     [ "$status" -eq 1 ]
 
     forge_install_freebsd_packages "1"
     forge_install_freebsd_packages "0"
+
+    # Cover both branches of forge_ensure_composer_phar (override vs download)
+    FORGE_COMPOSER_BIN="" forge_ensure_composer_phar "${FIXTURE_DIR}/comp-dl" "/bin/echo" >/dev/null
+    FORGE_COMPOSER_BIN="/bin/echo" forge_ensure_composer_phar "${FIXTURE_DIR}/comp-dl" "/bin/echo" >/dev/null
 
     # Full FreeBSD build via CLI with prebuilt PHAR
     local out_fbsd="${FIXTURE_DIR}/out-fbsd"
@@ -279,5 +283,5 @@ EOF
 
     # Without --phar exercises need_staging=1 branch
     forge_stage_and_build_phar() { cp "${prebuilt_phar}" "$2"; }
-    FORGE_SKIP_PECL=1 FORGE_SKIP_VERIFY=1 forge_build_freebsd_native --tag v8_6_0 --php 8.5.13 --arch amd64 --output-dir "${FIXTURE_DIR}/out-fbsd2" --work-dir "${FIXTURE_DIR}/fbsd-work2" --skip-pkg
+    FORGE_COMPOSER_BIN="/bin/echo" FORGE_SKIP_PECL=1 FORGE_SKIP_VERIFY=1 forge_build_freebsd_native --tag v8_6_0 --php 8.5.13 --arch amd64 --output-dir "${FIXTURE_DIR}/out-fbsd2" --work-dir "${FIXTURE_DIR}/fbsd-work2" --skip-pkg
 }
