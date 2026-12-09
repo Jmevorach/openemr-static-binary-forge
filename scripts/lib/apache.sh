@@ -157,10 +157,11 @@ forge_setup_apache() {
 
     local apachectl_bin="${FORGE_APACHECTL_BIN:-}"
     if [[ -z "${apachectl_bin}" ]]; then
+        local a2ctl_name="${FORGE_APACHE2CTL_CANDIDATE:-apache2ctl}"
         local a2ctl_path
-        a2ctl_path="$(type -P apache2ctl 2>/dev/null || true)"
+        a2ctl_path="$(type -P "${a2ctl_name}" 2>/dev/null || true)"
         if [[ -n "${a2ctl_path}" && -x "${a2ctl_path}" ]]; then
-            apachectl_bin="apache2ctl"
+            apachectl_bin="${a2ctl_name}"
         else
             apachectl_bin="apachectl"
         fi

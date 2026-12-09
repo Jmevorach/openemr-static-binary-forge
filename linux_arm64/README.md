@@ -44,7 +44,7 @@ If you prefer not to build from source, you can download pre-built binaries from
 2. Run `./run-web-server.sh` in that directory ...
 3. ... Or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
-**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `ubuntu-24.04-arm` (`arm64`) runners via `.github/workflows/build-and-release.yml`. When building locally via `./build-linux.sh`, the wrapper builds inside a clean Ubuntu 24.04 Docker container using `scripts/lib/build_spc.sh`.
+**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `ubuntu-26.04-arm` (`arm64`) runners via `.github/workflows/build-and-release.yml` (defaulting to PHP 8.6 and Static PHP CLI 3.0.0). When building locally via `./build-linux.sh`, the wrapper builds inside a clean Ubuntu Docker container using `scripts/lib/build_spc.sh`.
 
 ## Requirements
 

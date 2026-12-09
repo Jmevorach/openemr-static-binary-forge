@@ -103,7 +103,7 @@ forge_bundle_freebsd_libs() {
 
 forge_build_freebsd_native() {
     local openemr_tag="${OPENEMR_VERSION:-v8_6_0}"
-    local php_input="${PHP_VERSION:-8.5}"
+    local php_input="${PHP_VERSION:-8.6}"
     local arch=""
     local output_dir=""
     local work_dir=""

@@ -17,7 +17,7 @@ concurrency:
 jobs:
   lint-test-and-coverage:
     name: ShellCheck + 100% PHP & Bash Coverage
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -26,7 +26,7 @@ jobs:
       - name: Setup PHP with PCOV
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          php-version: "8.6"
           coverage: pcov
           extensions: curl, dom, intl, mbstring, openssl, phar, xml, zip
           ini-values: phar.readonly=0, memory_limit=2048M
@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/kcov-install
-          key: kcov-v43-ubuntu-24.04
+          key: kcov-v43-${{ runner.os }}-${{ env.ImageOS }}
 
       - name: Install BATS, ShellCheck, and kcov v43
         run: |

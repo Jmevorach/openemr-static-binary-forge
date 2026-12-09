@@ -101,7 +101,7 @@ forge_verify_built_sapis() {
     local platform_os="$2"
     local arch="$3"
     local tag="$4"
-    local expected_php_prefix="${5:-8.5}"
+    local expected_php_prefix="${5:-8.6}"
     local lib_dir="${6:-}"
 
     local cli_bin="${output_dir}/php-cli-${tag}-${platform_os}-${arch}"

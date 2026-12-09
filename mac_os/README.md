@@ -50,7 +50,7 @@ To use a pre-built binary:
 1. Download the release assets to the `mac_os` directory
 2. Run `./run-web-server.sh` in that directory, or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
-**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `macos-15` Apple Silicon (`arm64`) runners via `.github/workflows/build-and-release.yml`. You can also build locally on Apple Silicon or Intel Macs using `./build-macos.sh` (which delegates to `scripts/lib/build_spc.sh`).
+**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `macos-latest` Apple Silicon (`arm64`) runners via `.github/workflows/build-and-release.yml` (defaulting to PHP 8.6 and Static PHP CLI 3.0.0). You can also build locally on Apple Silicon or Intel Macs using `./build-macos.sh` (which delegates to `scripts/lib/build_spc.sh`).
 
 ## Requirements
 

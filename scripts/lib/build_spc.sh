@@ -151,18 +151,23 @@ forge_build_spc_native() {
     fi
 
     local dl_cmd=("${spc_bin}" download --with-php="${php_version}" --for-extensions="${extensions}" --retry 5)
+    local build_extra_flags=()
+    if [[ "${spc_tag}" == 3.* ]]; then
+        dl_cmd+=(--without-suggests)
+        build_extra_flags+=(--no-download)
+    fi
     forge_retry 3 "${FORGE_RETRY_DELAY:-15}" "${dl_cmd[@]}"
 
     export MAKEFLAGS="-j${jobs}"
     export MAKE_JOBS="${jobs}"
     export NPROC="${jobs}"
 
-    if ! "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro "${extensions}"; then
+    if ! "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro ${build_extra_flags[@]+"${build_extra_flags[@]}"} "${extensions}"; then
         forge_log_warn "Parallel SPC build failed; retrying single-threaded..."
         export SPC_CONCURRENCY=1
         export MAKEFLAGS="-j1"
         export MAKE_JOBS="1"
-        "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro "${extensions}"
+        "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro ${build_extra_flags[@]+"${build_extra_flags[@]}"} "${extensions}"
     fi
 
     local final_bin="${output_dir}/openemr-${openemr_tag}-${platform_os}-${norm_arch}"
@@ -199,8 +204,8 @@ forge_build_spc_cli() {
     local platform_os=""
     local arch=""
     local openemr_tag="${OPENEMR_VERSION:-v8_6_0}"
-    local php_version="${PHP_VERSION:-8.5}"
-    local spc_tag="${STATIC_PHP_CLI_RELEASE_TAG:-2.8.5}"
+    local php_version="${PHP_VERSION:-8.6}"
+    local spc_tag="${STATIC_PHP_CLI_RELEASE_TAG:-3.0.0}"
     local spc_repo="${STATIC_PHP_CLI_REPO:-crazywhalecc/static-php-cli}"
     spc_repo="${spc_repo#https://github.com/}"
     spc_repo="${spc_repo%.git}"

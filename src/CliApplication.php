@@ -111,9 +111,9 @@ Commands:
   verify-phar              --phar <file.phar> [--tag <vX_Y_Z>]
   extract-phar             --phar <file.phar> --output <dir> [--keep-existing]
   resolve-versions         [--openemr <tag|latest>] [--php <ver>] [--freebsd <ver>] [--date <MMDDYYYY>] [--openemr-repo <repo>] [--github-output <file>]
-  render-release-notes     --target <id> --openemr <vX_Y_Z> --php-line <8.5> --php-patch <8.5.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>]
-  publish-releases         --artifacts-dir <dir> --openemr <vX_Y_Z> --php-line <8.5> --php-patch <8.5.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>] [--dry-run] [--summary-file <path>]
-  check-upstream-updates   [--php-line <8.5>] [--repo <owner/repo>] [--openemr-repo <owner/repo>] [--dry-run] [--github-output <file>]
+  render-release-notes     --target <id> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>]
+  publish-releases         --artifacts-dir <dir> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>] [--dry-run] [--summary-file <path>]
+  check-upstream-updates   [--php-line <8.6>] [--repo <owner/repo>] [--openemr-repo <owner/repo>] [--dry-run] [--github-output <file>]
   assert-coverage          --repo-root <dir> --php-clover <xml> --bash-cobertura <xml>
 HELP;
         fwrite($this->stdout, $help . "\n");
@@ -168,7 +168,7 @@ HELP;
     private function handleResolveVersions(array $options): int
     {
         $openEmrInput = self::optionalString($options, 'openemr') ?? 'latest';
-        $phpInput = self::optionalString($options, 'php') ?? '8.5';
+        $phpInput = self::optionalString($options, 'php') ?? '8.6';
         $freebsdInput = self::optionalString($options, 'freebsd') ?? '15.1';
         $openEmrRepo = self::optionalString($options, 'openemr-repo') ?? 'openemr/openemr';
         $dateInput = self::optionalString($options, 'date');
@@ -271,7 +271,7 @@ HELP;
      */
     private function handleCheckUpstreamUpdates(array $options): int
     {
-        $phpLine = self::optionalString($options, 'php-line') ?? '8.5';
+        $phpLine = self::optionalString($options, 'php-line') ?? '8.6';
         $forgeRepo = self::optionalString($options, 'repo') ?? ReleaseNotesRenderer::DEFAULT_REPO;
         $openEmrRepo = self::optionalString($options, 'openemr-repo') ?? 'openemr/openemr';
         $dryRun = ($options['dry-run'] ?? false) === true;

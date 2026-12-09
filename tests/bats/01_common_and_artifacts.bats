@@ -44,15 +44,15 @@ if [ "$2" = "hw.memsize" ]; then echo 17179869184; exit 0; fi
 exit 1
 EOF
     chmod +x "${STUB_BIN_DIR}/sysctl"
-    [ "$(PATH="${STUB_BIN_DIR}" FORGE_CPU_CORES="" forge_detect_cores)" = "4" ]
-    [ "$(PATH="/nonexistent" FORGE_CPU_CORES="" forge_detect_cores)" = "2" ]
+    [ "$(FORGE_CPU_CORES="" FORGE_NPROC_BIN="no-nproc" FORGE_SYSCTL_BIN="${STUB_BIN_DIR}/sysctl" forge_detect_cores)" = "4" ]
+    [ "$(FORGE_CPU_CORES="" FORGE_NPROC_BIN="no-nproc" FORGE_SYSCTL_BIN="no-sysctl" forge_detect_cores)" = "2" ]
 
     # RAM detection branches: override, meminfo, sysctl, fallback
     [ "$(FORGE_RAM_GB=16 forge_detect_ram_gb)" = "16" ]
     printf "MemTotal:       16777216 kB\n" > "${FIXTURE_DIR}/meminfo"
     [ "$(FORGE_RAM_GB="" FORGE_MEMINFO_FILE="${FIXTURE_DIR}/meminfo" forge_detect_ram_gb)" = "16" ]
-    [ "$(PATH="${STUB_BIN_DIR}:/usr/bin:/bin" FORGE_RAM_GB="" FORGE_MEMINFO_FILE="/no/meminfo" forge_detect_ram_gb)" = "16" ]
-    [ "$(PATH="/nonexistent" FORGE_RAM_GB="" FORGE_MEMINFO_FILE="/no/meminfo" forge_detect_ram_gb)" = "8" ]
+    [ "$(FORGE_RAM_GB="" FORGE_MEMINFO_FILE="/no/meminfo" FORGE_SYSCTL_BIN="${STUB_BIN_DIR}/sysctl" forge_detect_ram_gb)" = "16" ]
+    [ "$(FORGE_RAM_GB="" FORGE_MEMINFO_FILE="/no/meminfo" FORGE_SYSCTL_BIN="no-sysctl" forge_detect_ram_gb)" = "8" ]
 
     # Parallel jobs & composer memory branches
     [ "$(PARALLEL_JOBS=5 forge_parallel_jobs)" = "5" ]

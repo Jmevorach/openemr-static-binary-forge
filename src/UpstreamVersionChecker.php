@@ -251,7 +251,7 @@ final readonly class UpstreamVersionChecker
     public function checkAndNotify(
         string $forgeRepo = ReleaseNotesRenderer::DEFAULT_REPO,
         string $openEmrRepo = 'openemr/openemr',
-        string $phpLine = '8.5',
+        string $phpLine = '8.6',
         bool $dryRun = false,
     ): array {
         $latestOpenEmrTag = $this->resolveOpenEmrTag('latest', $openEmrRepo);

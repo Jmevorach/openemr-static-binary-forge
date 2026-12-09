@@ -57,7 +57,6 @@ EXCLUDE_PATHS="${REPO_ROOT}/tests,${REPO_ROOT}/vendor,${REPO_ROOT}/build"
 
 FORGE_PHP_BIN="${PHP_TEST_BIN}" kcov \
     --bash-parser="${BASH_MODERN}" \
-    --bash-handle-sh-invocation \
     --bash-dont-parse-binary-dir \
     --include-path="${INCLUDE_PATHS}" \
     --exclude-path="${EXCLUDE_PATHS}" \

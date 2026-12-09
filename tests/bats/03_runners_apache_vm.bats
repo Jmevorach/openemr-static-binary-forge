@@ -160,8 +160,8 @@ EOF
 exit 0
 EOF
     chmod +x "${STUB_BIN_DIR}/apachectl"
-    FORGE_APACHE_CONF_DIR="${FIXTURE_DIR}/conf-mac" FORGE_APACHE_LOG_DIR="${FIXTURE_DIR}/logs" forge_setup_apache macos cgi "${cdir}"
-    FORGE_APACHE_CONF_DIR="${FIXTURE_DIR}/conf-fbsd" FORGE_APACHE_LOG_DIR="${FIXTURE_DIR}/logs" forge_setup_apache freebsd fpm "${fdir}"
+    FORGE_APACHE2CTL_CANDIDATE="no-apache2ctl" FORGE_APACHE_CONF_DIR="${FIXTURE_DIR}/conf-mac" FORGE_APACHE_LOG_DIR="${FIXTURE_DIR}/logs" forge_setup_apache macos cgi "${cdir}"
+    FORGE_APACHE2CTL_CANDIDATE="no-apache2ctl" FORGE_APACHE_CONF_DIR="${FIXTURE_DIR}/conf-fbsd" FORGE_APACHE_LOG_DIR="${FIXTURE_DIR}/logs" forge_setup_apache freebsd fpm "${fdir}"
 
     # CGI & FPM setup tests (pass & fail)
     mkdir -p "${pdir}/lib"

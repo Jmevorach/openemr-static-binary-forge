@@ -73,6 +73,7 @@ EOF
 shift
 exec "$@"
 EOF
+    chmod +x "${STUB_BIN_DIR}/gosu"
     cat > "${STUB_BIN_DIR}/curl" <<'EOF'
 #!/usr/bin/env bash
 while [[ $# -gt 0 ]]; do

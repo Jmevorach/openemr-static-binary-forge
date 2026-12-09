@@ -36,7 +36,7 @@ This project builds and publishes OpenEMR static binaries for four platforms in 
 - **Linux (`arm64`)** - See [Linux arm64 Build Guide](linux_arm64/README.md)
 - **FreeBSD 15.1 (`amd64` via KVM in CI; `amd64` or `arm64` locally)** - See [FreeBSD Build Guide](freebsd/README.md)
 
-**Note**: Manual workflow dispatches resolve the latest stable OpenEMR release tag (currently `v8_6_0`) and the latest patch of PHP `8.5` from `php.net` automatically, while allowing explicit version overrides.
+**Note**: Manual workflow dispatches resolve the latest stable OpenEMR release tag (currently `v8_6_0`) and the latest patch of PHP `8.6` from `php.net` automatically, while allowing explicit version overrides.
 
 **Published releases**: See the [GitHub Releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases) for the latest platform bundles:
 - **macOS**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
@@ -52,16 +52,16 @@ All builds, release publications, upstream version checks, and coverage gates ru
 
 1. **Parallel Build & Release (`build-and-release.yml` — manual `workflow_dispatch` only)**
    - Stages OpenEMR and builds/verifies a single canonical `openemr-vX_Y_Z.phar` once, then fans out in parallel across four native/KVM runners:
-     - `linux_amd64` on `ubuntu-24.04`
-     - `linux_arm64` on `ubuntu-24.04-arm`
-     - `mac_os` (`arm64`) on `macos-15`
-     - `freebsd15.1` (`amd64`) on `ubuntu-24.04` + `vmactions/freebsd-vm` (`/dev/kvm`)
+     - `linux_amd64` on `ubuntu-latest`
+     - `linux_arm64` on `ubuntu-26.04-arm`
+     - `mac_os` (`arm64`) on `macos-latest`
+     - `freebsd15.1` (`amd64`) on `ubuntu-latest` + `vmactions/freebsd-vm` (`/dev/kvm`)
    - Smoke-tests every compiled binary (`php-cli`, `php-cgi`, `php-fpm`) and PHAR archive, then atomically creates/updates all four GitHub Releases in the exact tag and asset format consumed by `openemr/openemr`'s `docker/binary` image (`${os_type}-php${php_abbr}-openemr-${openemr_tag}-${arch}-${MMDDYYYY}`).
    - Trigger from the Actions tab or via GitHub CLI:
      ```bash
      gh workflow run build-and-release.yml \
        -f openemr_version=latest \
-       -f php_version=8.5
+       -f php_version=8.6
      ```
      Pass `-f dry_run=true` to run all parallel builds and bundle verifications without publishing GitHub Releases.
 

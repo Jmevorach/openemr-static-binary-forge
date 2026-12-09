@@ -246,7 +246,7 @@ forge_freebsd_vm_build_cli() {
     shift
     local openemr_tag="${OPENEMR_VERSION:-v8_6_0}"
     local freebsd_ver="${FREEBSD_VERSION:-15.1}"
-    local php_ver="${PHP_VERSION:-8.5}"
+    local php_ver="${PHP_VERSION:-8.6}"
     local guest_arch="${FORGE_FREEBSD_ARCH:-$(uname -m)}"
 
     while [[ $# -gt 0 ]]; do

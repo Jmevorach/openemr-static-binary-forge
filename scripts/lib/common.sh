@@ -56,14 +56,15 @@ forge_detect_cores() {
         printf "%s\n" "${FORGE_CPU_CORES}"
         return 0
     fi
+    hash -r 2>/dev/null || true
     local nproc_path sysctl_path
-    nproc_path="$(type -Pf nproc 2>/dev/null || true)"
-    if [[ -n "${nproc_path}" ]]; then
+    nproc_path="$(type -P "${FORGE_NPROC_BIN:-nproc}" 2>/dev/null || true)"
+    if [[ -n "${nproc_path}" && -x "${nproc_path}" ]]; then
         "${nproc_path}"
         return 0
     fi
-    sysctl_path="$(type -Pf sysctl 2>/dev/null || true)"
-    if [[ -n "${sysctl_path}" ]]; then
+    sysctl_path="$(type -P "${FORGE_SYSCTL_BIN:-sysctl}" 2>/dev/null || true)"
+    if [[ -n "${sysctl_path}" && -x "${sysctl_path}" ]]; then
         "${sysctl_path}" -n hw.ncpu 2>/dev/null || printf "2\n"
         return 0
     fi
@@ -82,9 +83,10 @@ forge_detect_ram_gb() {
         printf "%s\n" "$(( ${kb:-8388608} / 1024 / 1024 ))"
         return 0
     fi
+    hash -r 2>/dev/null || true
     local sysctl_path
-    sysctl_path="$(type -Pf sysctl 2>/dev/null || true)"
-    if [[ -n "${sysctl_path}" ]]; then
+    sysctl_path="$(type -P "${FORGE_SYSCTL_BIN:-sysctl}" 2>/dev/null || true)"
+    if [[ -n "${sysctl_path}" && -x "${sysctl_path}" ]]; then
         local bytes
         bytes="$("${sysctl_path}" -n hw.memsize 2>/dev/null || printf "8589934592")"
         printf "%s\n" "$(( bytes / 1024 / 1024 / 1024 ))"

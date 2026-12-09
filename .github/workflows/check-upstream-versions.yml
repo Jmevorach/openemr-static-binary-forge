@@ -9,7 +9,7 @@ on:
       php_line:
         description: "Tracked PHP major.minor version line to monitor"
         required: false
-        default: "8.5"
+        default: "8.6"
         type: string
       dry_run:
         description: "Check upstream versions without creating or updating an issue"
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   check-versions:
     name: Check OpenEMR & PHP Releases
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
@@ -37,14 +37,14 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          php-version: "8.6"
 
       - name: Check upstream versions and manage tracking issue
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          PHP_LINE="${{ inputs.php_line || '8.5' }}"
+          PHP_LINE="${{ inputs.php_line || '8.6' }}"
           DRY_FLAG=()
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then
             DRY_FLAG=(--dry-run)
