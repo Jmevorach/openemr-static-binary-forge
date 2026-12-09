@@ -106,6 +106,7 @@ if [[ "\${cmd}" == "build" ]]; then
     exit 0
 fi
 if [[ "\${cmd}" == "micro:combine" ]]; then
+    test -d "\$(dirname "\$4")"
     cp "\$2" "\$4"
     chmod +x "\$4"
     exit 0
@@ -141,9 +142,9 @@ EOF
     [ -f "${root_copy}/php-fpm-v8_6_0-linux-amd64" ]
     [ -x "${musl_bin}/x86_64-linux-musl-ar.real" ]
 
-    # Second run exercises cached ${work_dir}/spc binary AND FORGE_SPC_BIN override + positional version
+    # Second run exercises cached ${work_dir}/spc binary, relative --output-dir/--phar paths, and FORGE_SPC_BIN override
     FORGE_SKIP_VERIFY=1 "${REPO_ROOT}/scripts/lib/build_spc.sh" --os linux --arch amd64 --tag v8_6_0 --phar "${prebuilt_phar}" --output-dir "${out_linux}" --work-dir "${FIXTURE_DIR}/spc-work" --no-docker
-    FORGE_SPC_BIN="${FIXTURE_DIR}/spc-work/spc" FORGE_SKIP_VERIFY=1 "${REPO_ROOT}/scripts/lib/build_spc.sh" --os macos --arch arm64 v8_6_0 --phar "${prebuilt_phar}" --output-dir "${FIXTURE_DIR}/out-mac"
+    (cd "${FIXTURE_DIR}" && FORGE_SPC_BIN="${FIXTURE_DIR}/spc-work/spc" FORGE_SKIP_VERIFY=1 "${REPO_ROOT}/scripts/lib/build_spc.sh" --os macos --arch arm64 v8_6_0 --phar "prebuilt.phar" --output-dir "rel-dist/mac_os" --work-dir "${FIXTURE_DIR}/spc-work")
 
     # Native build without --phar triggers stage_openemr & cover forge_resolve_libtiff_url branches
     source "${REPO_ROOT}/scripts/lib/build_spc.sh"

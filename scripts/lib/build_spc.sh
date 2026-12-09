@@ -141,6 +141,11 @@ forge_build_spc_native() {
     jobs="$(forge_parallel_jobs)"
 
     mkdir -p "${work_dir}" "${output_dir}"
+    work_dir="$(cd "${work_dir}" && pwd)"
+    output_dir="$(cd "${output_dir}" && pwd)"
+    if [[ -n "${existing_phar}" && -f "${existing_phar}" ]]; then
+        existing_phar="$(cd "$(dirname "${existing_phar}")" && pwd)/$(basename "${existing_phar}")"
+    fi
 
     local phar_source="${work_dir}/openemr-${openemr_tag}.phar"
     if [[ -n "${existing_phar}" && -f "${existing_phar}" ]]; then
