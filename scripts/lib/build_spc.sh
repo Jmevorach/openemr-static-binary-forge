@@ -151,10 +151,10 @@ forge_build_spc_native() {
     fi
 
     local dl_cmd=("${spc_bin}" download --with-php="${php_version}" --for-extensions="${extensions}" --retry 5)
-    local build_extra_flags=()
     if [[ "${spc_tag}" == 3.* ]]; then
-        dl_cmd+=(--without-suggests)
-        build_extra_flags+=(--no-download)
+        local libtiff_url="${FORGE_LIBTIFF_TARBALL_URL:-https://gitlab.com/libtiff/libtiff/-/archive/v4.7.1/libtiff-v4.7.1.tar.gz}"
+        local imagick_url="${FORGE_IMAGICK_TARBALL_URL:-https://github.com/Imagick/imagick/archive/892c82d3ae3cbdc88d7949e0bab089f64313ed86.tar.gz}"
+        dl_cmd+=(--without-suggests --custom-url "libtiff:${libtiff_url}" --custom-url "ext-imagick:${imagick_url}")
     fi
     forge_retry 3 "${FORGE_RETRY_DELAY:-15}" "${dl_cmd[@]}"
 
@@ -162,12 +162,12 @@ forge_build_spc_native() {
     export MAKE_JOBS="${jobs}"
     export NPROC="${jobs}"
 
-    if ! "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro ${build_extra_flags[@]+"${build_extra_flags[@]}"} "${extensions}"; then
+    if ! "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro "${extensions}"; then
         forge_log_warn "Parallel SPC build failed; retrying single-threaded..."
         export SPC_CONCURRENCY=1
         export MAKEFLAGS="-j1"
         export MAKE_JOBS="1"
-        "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro ${build_extra_flags[@]+"${build_extra_flags[@]}"} "${extensions}"
+        "${spc_bin}" build --build-cli --build-cgi --build-fpm --build-micro "${extensions}"
     fi
 
     local final_bin="${output_dir}/openemr-${openemr_tag}-${platform_os}-${norm_arch}"
