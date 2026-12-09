@@ -64,7 +64,7 @@ To use a pre-built binary:
 - **PHP**: For creating PHAR archives (can be installed via Homebrew)
 - **Homebrew**: Recommended package manager for macOS
 - **Composer**: For installing PHP dependencies
-- **Node.js & npm**: For building frontend assets (Node.js 24+ is required for OpenEMR 8.4.1)
+- **Node.js & npm**: For building frontend assets (Node.js 26 LTS recommended; OpenEMR requires `>=24`)
 
 ## Quick Start
 
@@ -84,8 +84,8 @@ xcode-select --install
 brew install php
 
 # Install optional but recommended tools
-# OpenEMR 8.4.1 requires Node.js 24+
-brew install composer node@24
+# Install Composer and Node.js (Node.js 26 LTS)
+brew install composer node
 ```
 
 ### 2. Install System Libraries for PHP Extensions

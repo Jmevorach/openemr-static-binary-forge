@@ -233,7 +233,7 @@ linux_arm64/
 
 The build process uses Docker to create a consistent build environment:
 
-1. **Docker Image Creation**: Builds a Docker image based on Ubuntu 24.04 with all required build tools and dependencies:
+1. **Docker Image Creation**: Builds a Docker image based on Ubuntu 26.04 with all required build tools and dependencies:
    - Compiles PHP from official php.net source (with all required extensions)
    - Installs build tools (bison, re2c, flex, cmake, patchelf, etc.)
    - Installs development libraries (libicu-dev, libssl-dev, libcurl4-openssl-dev, etc.)
@@ -336,7 +336,7 @@ The build includes these PHP extensions required by OpenEMR:
 - xsl
 - zip
 
-**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled. OpenEMR 8.4.1 also requires Node.js 24 for the frontend asset build.
+**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.6) with all required extensions statically compiled, and Node.js 26 LTS for the frontend asset build.
 
 ## References
 

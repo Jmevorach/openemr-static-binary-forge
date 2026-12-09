@@ -537,7 +537,7 @@ The key build steps are:
 pkg install -y git curl wget gmake autoconf automake libtool \
     bison re2c pkgconf libxml2 openssl sqlite3 oniguruma \
     libsodium libxslt libzip icu libpng freetype2 libjpeg-turbo \
-    webp curl openldap26-client mysql84-client node24 npm-node24
+    webp curl openldap26-client mysql84-client node npm
 
 # Clone OpenEMR and PHP source
 git clone --depth 1 --branch v8_4_1 https://github.com/openemr/openemr.git

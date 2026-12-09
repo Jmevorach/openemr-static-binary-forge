@@ -34,7 +34,7 @@ forge_install_freebsd_packages() {
 
     local pkgs=(autoconf automake bash bison bzip2 curl freetype2 gettext-runtime gettext-tools git gmake icu ImageMagick7 libiconv libjpeg-turbo libsodium libtool libxml2 libxslt libzip oniguruma openldap26-client openssl pkgconf png re2c sqlite3 webp wget)
     if [[ "${need_staging}" == "1" ]]; then
-        pkgs+=(php83 php83-extensions php83-zlib php83-zip php83-composer node24 npm-node24)
+        pkgs+=(php83 php83-extensions php83-zlib php83-zip php83-composer node npm)
     else
         pkgs+=(php83 php83-phar php83-zlib)
     fi

@@ -64,10 +64,10 @@ jobs:
           ini-values: phar.readonly=0, memory_limit=2048M
           tools: composer:v2
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 26
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Resolve target OpenEMR and PHP versions
         id: resolve

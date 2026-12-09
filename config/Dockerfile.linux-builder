@@ -1,4 +1,4 @@
-ARG DOCKER_BASE_IMAGE=ubuntu:24.04
+ARG DOCKER_BASE_IMAGE=ubuntu:26.04
 FROM ${DOCKER_BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -54,9 +54,9 @@ RUN set -eux; \
         arm64) node_arch=arm64 ;; \
         *) echo "Unsupported architecture: ${arch}"; exit 1 ;; \
     esac; \
-    node_tarball="$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | awk -v a="${node_arch}" '$2 ~ ("node-v24.*linux-" a ".tar.xz") { print $2; exit }')"; \
+    node_tarball="$(curl -fsSL https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt | awk -v a="${node_arch}" '$2 ~ ("node-v26.*linux-" a ".tar.xz") { print $2; exit }')"; \
     test -n "${node_tarball}"; \
-    curl -fsSL "https://nodejs.org/dist/latest-v24.x/${node_tarball}" -o /tmp/node.tar.xz; \
+    curl -fsSL "https://nodejs.org/dist/latest-v26.x/${node_tarball}" -o /tmp/node.tar.xz; \
     tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1; \
     rm -f /tmp/node.tar.xz; \
     node -v; \

@@ -66,7 +66,7 @@ forge_build_spc_in_docker() {
     local existing_phar="$8"
 
     local docker_bin="${FORGE_DOCKER_BIN:-docker}"
-    local base_image="${DOCKER_BASE_IMAGE:-ubuntu:24.04}"
+    local base_image="${DOCKER_BASE_IMAGE:-ubuntu:26.04}"
     local image_tag="openemr-builder-${arch}:latest"
     local repo_root
     repo_root="$(forge_repo_root)"
