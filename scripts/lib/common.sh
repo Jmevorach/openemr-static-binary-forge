@@ -13,6 +13,7 @@ FORGE_COLOR_NC='\033[0m'
 
 # Pinned upstream artifact overrides (monitored monthly by RepoPinInventory / UpstreamVersionChecker)
 export FORGE_DEFAULT_IMAGICK_REF="892c82d3ae3cbdc88d7949e0bab089f64313ed86"
+export FORGE_DEFAULT_PHPREDIS_REF="6.4.0RC3"
 export FORGE_DEFAULT_LIBTIFF_TAG="v4.7.2"
 
 forge_repo_root() {

@@ -332,6 +332,7 @@ final class ReleaseAndUpstreamTest extends TestCase
         $this->assertSame('trixie', $realPins['debianCodename']);
         $this->assertSame('v43', $realPins['kcovTag']);
         $this->assertSame('892c82d3ae3cbdc88d7949e0bab089f64313ed86', $realPins['imagickRef']);
+        $this->assertSame('6.4.0RC3', $realPins['phpredisRef']);
         $this->assertSame('v4.7.2', $realPins['libtiffTag']);
         $this->assertArrayHasKey('actions/checkout', $realPins['githubActions']);
 
@@ -390,7 +391,7 @@ final class ReleaseAndUpstreamTest extends TestCase
                 return new HttpResponse(200, '<a href="15.1-RELEASE/">15.1-RELEASE</a><a href="15.2-RELEASE/">15.2-RELEASE</a>');
             }
             if (str_contains($url, 'static-php-cli/releases')) {
-                return new HttpResponse(200, '[{"draft":true,"tag_name":"4.0.0"},{"tag_name":"3.1.0"}]');
+                return new HttpResponse(200, '[{"draft":true,"tag_name":"4.0.0"},{"prerelease":true,"tag_name":"3.2.0-rc1"},{"tag_name":"3.1.0"}]');
             }
             if (str_contains($url, 'nodejs.org')) {
                 return new HttpResponse(200, '[{"version":"v29.0.0","lts":false},{"version":"bad","lts":"X"},{"version":"v28.1.0","lts":"Neon"}]');
@@ -409,6 +410,9 @@ final class ReleaseAndUpstreamTest extends TestCase
             }
             if (str_contains($url, 'Imagick/imagick/commits/master')) {
                 return new HttpResponse(200, '{"sha":"1111111111111111111111111111111111111111"}');
+            }
+            if (str_contains($url, 'phpredis/phpredis/releases')) {
+                return new HttpResponse(200, '[{"prerelease":false,"tag_name":"6.4.0"}]');
             }
             if (str_contains($url, 'gitlab.com/api/v4/projects/libtiff')) {
                 return new HttpResponse(200, '[{"name":"v4.7.3rc1"},{"name":"v4.7.3"}]');

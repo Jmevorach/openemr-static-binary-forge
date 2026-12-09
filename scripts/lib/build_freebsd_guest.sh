@@ -170,7 +170,8 @@ forge_build_freebsd_native() {
     local extra_cfg_flags=()
     if [[ "${FORGE_SKIP_PECL:-0}" != "1" ]]; then
         local imagick_url="${FORGE_IMAGICK_TARBALL_URL:-https://github.com/Imagick/imagick/archive/${FORGE_DEFAULT_IMAGICK_REF}.tar.gz}"
-        forge_stage_pecl_extension "redis" "${php_src_dir}" "${work_dir}"
+        local phpredis_url="${FORGE_PHPREDIS_TARBALL_URL:-https://github.com/phpredis/phpredis/archive/${FORGE_DEFAULT_PHPREDIS_REF}.tar.gz}"
+        forge_stage_pecl_extension "redis" "${php_src_dir}" "${work_dir}" "${phpredis_url}"
         forge_stage_pecl_extension "imagick" "${php_src_dir}" "${work_dir}" "${imagick_url}"
         extra_cfg_flags+=(--enable-redis --with-imagick=/usr/local)
     fi

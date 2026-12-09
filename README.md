@@ -71,7 +71,7 @@ All builds, release publications, upstream version checks, and coverage gates ru
      - **FreeBSD VM images** (`download.freebsd.org/releases/VM-IMAGES/`)
      - **Static PHP CLI (`SPC`)** (`crazywhalecc/static-php-cli` releases) & **Node.js Active LTS** (`nodejs.org`)
      - **Ubuntu LTS** (`ubuntu:XX.04` Docker images + `ubuntu-XX.04-arm` runner) & **Debian slim** (`debian:<codename>-slim` runtime container)
-     - **Pinned Extension/Library Sources**: `Imagick/imagick` (tracks both new tagged releases `> 3.8.1` and `master` commits) & `libtiff` (`gitlab.com/libtiff/libtiff` tags)
+     - **Pinned Extension/Library Sources**: `Imagick/imagick`, `phpredis/phpredis`, & `libtiff` (`gitlab.com/libtiff/libtiff` tags)
      - **`kcov`** (`SimonKagstrom/kcov`) & **GitHub Actions** (`@vX` major tags across `.github/workflows/*.yml`)
    - Writes a full **Component & Container Matrix** report to the workflow summary and automatically opens (or updates) a deduplicated `build-update` GitHub Issue whenever any build or pin update is available.
 

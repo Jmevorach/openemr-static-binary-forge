@@ -22,6 +22,7 @@ final class RepoPinInventory
      *   debianCodename: string,
      *   kcovTag: string,
      *   imagickRef: string,
+     *   phpredisRef: string,
      *   libtiffTag: string,
      *   githubActions: array<string, string>
      * }
@@ -71,6 +72,11 @@ final class RepoPinInventory
                 $commonShell,
                 '/^export\s+FORGE_DEFAULT_IMAGICK_REF="([^"]+)"/m',
                 'FORGE_DEFAULT_IMAGICK_REF in scripts/lib/common.sh',
+            ),
+            'phpredisRef' => $this->extractRegex(
+                $commonShell,
+                '/^export\s+FORGE_DEFAULT_PHPREDIS_REF="([^"]+)"/m',
+                'FORGE_DEFAULT_PHPREDIS_REF in scripts/lib/common.sh',
             ),
             'libtiffTag' => $this->extractRegex(
                 $commonShell,
