@@ -331,6 +331,8 @@ final class ReleaseAndUpstreamTest extends TestCase
         $this->assertSame('26.04', $realPins['ubuntuRelease']);
         $this->assertSame('trixie', $realPins['debianCodename']);
         $this->assertSame('v43', $realPins['kcovTag']);
+        $this->assertSame('892c82d3ae3cbdc88d7949e0bab089f64313ed86', $realPins['imagickRef']);
+        $this->assertSame('v4.7.2', $realPins['libtiffTag']);
         $this->assertArrayHasKey('actions/checkout', $realPins['githubActions']);
 
         // Missing file and unparseable regex error branches on RepoPinInventory
@@ -344,11 +346,13 @@ final class ReleaseAndUpstreamTest extends TestCase
         mkdir($this->tempDir . '/bad-repo/.github/workflows', 0755, true);
         mkdir($this->tempDir . '/bad-repo/config', 0755, true);
         mkdir($this->tempDir . '/bad-repo/linux_amd64', 0755, true);
+        mkdir($this->tempDir . '/bad-repo/scripts/lib', 0755, true);
         file_put_contents($this->tempDir . '/bad-repo/.github/workflows/build-and-release.yml', 'invalid');
         file_put_contents($this->tempDir . '/bad-repo/.github/workflows/check-upstream-versions.yml', '');
         file_put_contents($this->tempDir . '/bad-repo/.github/workflows/ci.yml', '');
         file_put_contents($this->tempDir . '/bad-repo/config/Dockerfile.linux-builder', '');
         file_put_contents($this->tempDir . '/bad-repo/linux_amd64/Dockerfile', '');
+        file_put_contents($this->tempDir . '/bad-repo/scripts/lib/common.sh', '');
         try {
             $inventory->read($this->tempDir . '/bad-repo');
             $this->fail('Expected parse failure');
@@ -400,6 +404,15 @@ final class ReleaseAndUpstreamTest extends TestCase
             if (str_contains($url, 'SimonKagstrom/kcov/releases')) {
                 return new HttpResponse(200, '[{"tag_name":"v44"}]');
             }
+            if (str_contains($url, 'Imagick/imagick/releases')) {
+                return new HttpResponse(200, '[{"tag_name":"3.8.2"}]');
+            }
+            if (str_contains($url, 'Imagick/imagick/commits/master')) {
+                return new HttpResponse(200, '{"sha":"1111111111111111111111111111111111111111"}');
+            }
+            if (str_contains($url, 'gitlab.com/api/v4/projects/libtiff')) {
+                return new HttpResponse(200, '[{"name":"v4.7.3rc1"},{"name":"v4.7.3"}]');
+            }
             return new HttpResponse(200, '[{"tag_name":"v99.0.0"}]');
         });
 
@@ -416,6 +429,40 @@ final class ReleaseAndUpstreamTest extends TestCase
         $this->assertStringContainsString('15.2', $pinOnly['reportMarkdown']);
         $this->assertStringContainsString('ubuntu:28.04', $pinOnly['reportMarkdown']);
         $this->assertStringContainsString('forky', $pinOnly['reportMarkdown']);
+        $this->assertStringContainsString('3.8.2', $pinOnly['reportMarkdown']);
+        $this->assertStringContainsString('v4.7.3', $pinOnly['reportMarkdown']);
+
+        // Also cover Imagick commit-pin newer master SHA (when release is still 3.8.1) AND tag-pin mode
+        $newerImagickMasterHttp = $this->makeHttp(static function (string $method, string $url) use ($newerToolchainsHttp): HttpResponse {
+            if (str_contains($url, 'Imagick/imagick/releases')) {
+                return new HttpResponse(200, '[{"tag_name":"3.8.1"}]');
+            }
+            return $newerToolchainsHttp->request($method, $url);
+        });
+        $masterRes = (new UpstreamVersionChecker($newerImagickMasterHttp))->checkAndNotify('o/r', 'openemr/openemr', '8.6', true, $realRepoRoot);
+        $this->assertStringContainsString('master commit `1111111`', $masterRes['reportMarkdown']);
+
+        // Tag-pinned imagickRef copy of repo config
+        $tagPinnedRepo = $this->tempDir . '/tag-pinned-repo';
+        mkdir($tagPinnedRepo . '/.github/workflows', 0755, true);
+        mkdir($tagPinnedRepo . '/config', 0755, true);
+        mkdir($tagPinnedRepo . '/linux_amd64', 0755, true);
+        mkdir($tagPinnedRepo . '/scripts/lib', 0755, true);
+        copy($realRepoRoot . '/.github/workflows/build-and-release.yml', $tagPinnedRepo . '/.github/workflows/build-and-release.yml');
+        copy($realRepoRoot . '/.github/workflows/check-upstream-versions.yml', $tagPinnedRepo . '/.github/workflows/check-upstream-versions.yml');
+        copy($realRepoRoot . '/.github/workflows/ci.yml', $tagPinnedRepo . '/.github/workflows/ci.yml');
+        copy($realRepoRoot . '/config/Dockerfile.linux-builder', $tagPinnedRepo . '/config/Dockerfile.linux-builder');
+        copy($realRepoRoot . '/linux_amd64/Dockerfile', $tagPinnedRepo . '/linux_amd64/Dockerfile');
+        file_put_contents(
+            $tagPinnedRepo . '/scripts/lib/common.sh',
+            str_replace(
+                '892c82d3ae3cbdc88d7949e0bab089f64313ed86',
+                '3.8.1',
+                (string) file_get_contents($realRepoRoot . '/scripts/lib/common.sh'),
+            ),
+        );
+        $tagPinnedRes = (new UpstreamVersionChecker($newerToolchainsHttp))->checkAndNotify('o/r', 'openemr/openemr', '8.6', true, $tagPinnedRepo);
+        $this->assertStringContainsString('repo pins `3.8.1`', $tagPinnedRes['reportMarkdown']);
 
         // Case B: both build AND pin updates -> combined issue title
         $bothHttp = $this->makeHttp(static function (string $method, string $url) use ($newerToolchainsHttp): HttpResponse {
@@ -467,6 +514,7 @@ final class ReleaseAndUpstreamTest extends TestCase
         foreach ([
             static fn () => $emptyJsonListChecker->resolveLatestGithubReleaseTag('a/b'),
             static fn () => $emptyJsonListChecker->resolveLatestNodeLts(),
+            static fn () => $emptyJsonListChecker->resolveLatestGitlabStableTag('libtiff%2Flibtiff'),
         ] as $call) {
             try {
                 $call();
@@ -474,6 +522,16 @@ final class ReleaseAndUpstreamTest extends TestCase
             } catch (RuntimeException) {
                 $this->addToAssertionCount(1);
             }
+        }
+
+        $badShaChecker = new UpstreamVersionChecker(
+            $this->makeHttp(static fn (): HttpResponse => new HttpResponse(200, '{"sha":"not-a-sha"}')),
+        );
+        try {
+            $badShaChecker->resolveGithubBranchHeadSha('Imagick/imagick', 'master');
+            $this->fail('Expected invalid SHA failure');
+        } catch (RuntimeException) {
+            $this->addToAssertionCount(1);
         }
     }
 

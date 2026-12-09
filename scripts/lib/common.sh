@@ -11,6 +11,10 @@ FORGE_COLOR_GREEN='\033[0;32m'
 FORGE_COLOR_YELLOW='\033[1;33m'
 FORGE_COLOR_NC='\033[0m'
 
+# Pinned upstream artifact overrides (monitored monthly by RepoPinInventory / UpstreamVersionChecker)
+export FORGE_DEFAULT_IMAGICK_REF="892c82d3ae3cbdc88d7949e0bab089f64313ed86"
+export FORGE_DEFAULT_LIBTIFF_TAG="v4.7.2"
+
 forge_repo_root() {
     local lib_dir
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

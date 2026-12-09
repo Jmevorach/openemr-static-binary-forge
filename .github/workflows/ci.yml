@@ -23,15 +23,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup PHP with PCOV
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.6"
-          coverage: pcov
-          extensions: curl, dom, intl, mbstring, openssl, phar, xml, zip
-          ini-values: phar.readonly=0, memory_limit=2048M
-          tools: composer:v2
-
       - name: Cache compiled kcov v43 binary
         id: cache-kcov
         uses: actions/cache@v6
@@ -54,6 +45,15 @@ jobs:
           fi
           sudo install -m 0755 /tmp/kcov-install/bin/kcov /usr/local/bin/kcov
           kcov --version
+
+      - name: Setup PHP with PCOV
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.6"
+          coverage: pcov
+          extensions: curl, dom, intl, mbstring, openssl, phar, xml, zip
+          ini-values: phar.readonly=0, memory_limit=2048M
+          tools: composer:v2
 
       - name: Run full test suite and enforce 100.0% code coverage
         run: bash tests/run-coverage.sh

@@ -63,9 +63,10 @@ forge_stage_pecl_extension() {
     local ext_name="$1"
     local php_src_dir="$2"
     local work_dir="$3"
+    local custom_url="${4:-}"
     local curl_bin="${FORGE_CURL_BIN:-curl}"
     local tgz="${work_dir}/${ext_name}.tgz"
-    local url="${FORGE_PECL_BASE_URL:-https://pecl.php.net/get}/${ext_name}"
+    local url="${custom_url:-${FORGE_PECL_BASE_URL:-https://pecl.php.net/get}/${ext_name}}"
 
     local dl_cmd=("${curl_bin}" -fsSL -o "${tgz}" "${url}")
     forge_retry 3 "${FORGE_RETRY_DELAY:-3}" "${dl_cmd[@]}"
@@ -168,8 +169,9 @@ forge_build_freebsd_native() {
 
     local extra_cfg_flags=()
     if [[ "${FORGE_SKIP_PECL:-0}" != "1" ]]; then
+        local imagick_url="${FORGE_IMAGICK_TARBALL_URL:-https://github.com/Imagick/imagick/archive/${FORGE_DEFAULT_IMAGICK_REF}.tar.gz}"
         forge_stage_pecl_extension "redis" "${php_src_dir}" "${work_dir}"
-        forge_stage_pecl_extension "imagick" "${php_src_dir}" "${work_dir}"
+        forge_stage_pecl_extension "imagick" "${php_src_dir}" "${work_dir}" "${imagick_url}"
         extra_cfg_flags+=(--enable-redis --with-imagick=/usr/local)
     fi
 
