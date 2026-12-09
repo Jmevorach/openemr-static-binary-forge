@@ -145,8 +145,11 @@ EOF
     FORGE_SKIP_VERIFY=1 "${REPO_ROOT}/scripts/lib/build_spc.sh" --os linux --arch amd64 --tag v8_6_0 --phar "${prebuilt_phar}" --output-dir "${out_linux}" --work-dir "${FIXTURE_DIR}/spc-work" --no-docker
     FORGE_SPC_BIN="${FIXTURE_DIR}/spc-work/spc" FORGE_SKIP_VERIFY=1 "${REPO_ROOT}/scripts/lib/build_spc.sh" --os macos --arch arm64 v8_6_0 --phar "${prebuilt_phar}" --output-dir "${FIXTURE_DIR}/out-mac"
 
-    # Native build without --phar triggers stage_openemr
+    # Native build without --phar triggers stage_openemr & cover forge_resolve_libtiff_url branches
     source "${REPO_ROOT}/scripts/lib/build_spc.sh"
+    [ "$(FORGE_LIBTIFF_TARBALL_URL="https://example.com/tiff.tar.gz" forge_resolve_libtiff_url)" = "https://example.com/tiff.tar.gz" ]
+    forge_resolve_libtiff_url | grep -q "osgeo.org"
+    FORGE_CURL_BIN="/usr/bin/false" forge_resolve_libtiff_url | grep -q "fossies.org"
     forge_stage_and_build_phar() { cp "${prebuilt_phar}" "$2"; }
     FORGE_SPC_BIN="${FIXTURE_DIR}/spc-work/spc" FORGE_SKIP_VERIFY=1 forge_build_spc_native macos arm64 v8_6_0 8.5 2.8.5 crazywhalecc/static-php-cli bcmath "${FIXTURE_DIR}/out-mac2" "${FIXTURE_DIR}/work-mac2" "" "0"
 

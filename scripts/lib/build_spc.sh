@@ -26,6 +26,22 @@ forge_install_musl_ar_wrapper() {
     fi
 }
 
+forge_resolve_libtiff_url() {
+    if [[ -n "${FORGE_LIBTIFF_TARBALL_URL:-}" ]]; then
+        printf "%s\n" "${FORGE_LIBTIFF_TARBALL_URL}"
+        return 0
+    fi
+    local tiff_ver="${FORGE_DEFAULT_LIBTIFF_TAG#v}"
+    local primary="https://download.osgeo.org/libtiff/tiff-${tiff_ver}.tar.gz"
+    local fallback="https://fossies.org/linux/misc/tiff-${tiff_ver}.tar.gz"
+    local curl_bin="${FORGE_CURL_BIN:-curl}"
+    if "${curl_bin}" -fsSIL --max-time 5 "${primary}" >/dev/null 2>&1; then
+        printf "%s\n" "${primary}"
+        return 0
+    fi
+    printf "%s\n" "${fallback}"
+}
+
 forge_ensure_spc_binary() {
     local platform_os="$1"
     local spc_arch="$2"
@@ -152,8 +168,9 @@ forge_build_spc_native() {
 
     local dl_cmd=("${spc_bin}" download --with-php="${php_version}" --for-extensions="${extensions}" --retry 5)
     if [[ "${spc_tag}" == 3.* ]]; then
-        local libtiff_url="${FORGE_LIBTIFF_TARBALL_URL:-https://gitlab.com/libtiff/libtiff/-/archive/${FORGE_DEFAULT_LIBTIFF_TAG}/libtiff-${FORGE_DEFAULT_LIBTIFF_TAG}.tar.gz}"
-        local imagick_url="${FORGE_IMAGICK_TARBALL_URL:-https://github.com/Imagick/imagick/archive/${FORGE_DEFAULT_IMAGICK_REF}.tar.gz}"
+        local libtiff_url imagick_url
+        libtiff_url="$(forge_resolve_libtiff_url)"
+        imagick_url="${FORGE_IMAGICK_TARBALL_URL:-https://github.com/Imagick/imagick/archive/${FORGE_DEFAULT_IMAGICK_REF}.tar.gz}"
         dl_cmd+=(--without-suggests --custom-url "libtiff:${libtiff_url}" --custom-url "ext-imagick:${imagick_url}")
     fi
     forge_retry 3 "${FORGE_RETRY_DELAY:-15}" "${dl_cmd[@]}"
