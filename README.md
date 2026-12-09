@@ -9,6 +9,8 @@
 ## Table of Contents
 
 - [Supported Platforms](#currently-supported-platforms)
+- [Automated GitHub Actions Workflows](#automated-github-actions-workflows)
+- [Testing & 100% Code Coverage](#testing--100-code-coverage)
 - [What is OpenEMR?](#what-is-openemr)
 - [Features](#features)
 - [Platform Build Guides](#platform-build-guides)
@@ -27,22 +29,71 @@
 
 ## Currently Supported Platforms
 
-This project supports building OpenEMR static binaries for four platforms:
+This project builds and publishes OpenEMR static binaries for four platforms in parallel via GitHub Actions (and also supports local builds):
 
-- **macOS** (Apple Silicon and Intel) - See [macOS Build Guide](mac_os/README.md)
-- **Linux (amd64)** - See [Linux amd64 Build Guide](linux_amd64/README.md)
-- **Linux (arm64)** - See [Linux arm64 Build Guide](linux_arm64/README.md)
-- **FreeBSD** (arm64/aarch64) - See [FreeBSD Build Guide](freebsd/README.md)
+- **macOS (`arm64` Apple Silicon)** - See [macOS Build Guide](mac_os/README.md)
+- **Linux (`amd64`)** - See [Linux amd64 Build Guide](linux_amd64/README.md)
+- **Linux (`arm64`)** - See [Linux arm64 Build Guide](linux_arm64/README.md)
+- **FreeBSD 15.1 (`amd64` via KVM in CI; `amd64` or `arm64` locally)** - See [FreeBSD Build Guide](freebsd/README.md)
 
-**Note**: All four platform builds default to OpenEMR v8.4.1 and PHP 8.5. The FreeBSD VM image defaults to FreeBSD 15.1.
+**Note**: Manual workflow dispatches resolve the latest stable OpenEMR release tag (currently `v8_6_0`) and the latest patch of PHP `8.6` from `php.net` automatically, while allowing explicit version overrides.
 
-**Latest pre-built binaries:**
+**Published releases**: See the [GitHub Releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases) for the latest platform bundles:
 - **macOS**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
 - **Linux amd64**: [linux_amd64-php85-openemr-v8_4_1-amd64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026)
 - **Linux arm64**: [linux_arm64-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_arm64-php85-openemr-v8_4_1-arm64-10212026)
 - **FreeBSD**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
 
-Each platform has its own build directory with platform-specific build scripts and documentation.
+Each platform has its own directory with local wrapper scripts, Apache/Docker/QEMU runners, and documentation.
+
+## Automated GitHub Actions Workflows
+
+All builds, release publications, upstream version checks, and coverage gates run in GitHub Actions under `.github/workflows/`:
+
+1. **Parallel Build & Release (`build-and-release.yml` — manual `workflow_dispatch` only)**
+   - Stages OpenEMR and builds/verifies a single canonical `openemr-vX_Y_Z.phar` once, then fans out in parallel across four native/KVM runners:
+     - `linux_amd64` on `ubuntu-latest`
+     - `linux_arm64` on `ubuntu-26.04-arm`
+     - `mac_os` (`arm64`) on `macos-latest`
+     - `freebsd15.1` (`amd64`) on `ubuntu-latest` + `vmactions/freebsd-vm` (`/dev/kvm`)
+   - Smoke-tests every compiled binary (`php-cli`, `php-cgi`, `php-fpm`) and PHAR archive, then atomically creates/updates all four GitHub Releases in the exact tag and asset format consumed by `openemr/openemr`'s `docker/binary` image (`${os_type}-php${php_abbr}-openemr-${openemr_tag}-${arch}-${MMDDYYYY}`).
+   - Trigger from the Actions tab or via GitHub CLI:
+     ```bash
+     gh workflow run build-and-release.yml \
+       -f openemr_version=latest \
+       -f php_version=8.6
+     ```
+     Pass `-f dry_run=true` to run all parallel builds and bundle verifications without publishing GitHub Releases.
+
+2. **Monthly Upstream Version Check (`check-upstream-versions.yml` — 1st of every month at `09:00 UTC` + `workflow_dispatch`)**
+   - Audits **all** upstream releases, OS images, container bases, and toolchain pins against the repository and latest published forge releases:
+     - **OpenEMR** (`openemr/openemr` releases) & **PHP** (`php.net` patch releases + newer major.minor lines)
+     - **FreeBSD VM images** (`download.freebsd.org/releases/VM-IMAGES/`)
+     - **Static PHP CLI (`SPC`)** (`crazywhalecc/static-php-cli` releases) & **Node.js Active LTS** (`nodejs.org`)
+     - **Ubuntu LTS** (`ubuntu:XX.04` Docker images + `ubuntu-XX.04-arm` runner) & **Debian slim** (`debian:<codename>-slim` runtime container)
+     - **`kcov`** (`SimonKagstrom/kcov`) & **GitHub Actions** (`@vX` major tags across `.github/workflows/*.yml`)
+   - Writes a full **Component & Container Matrix** report to the workflow summary and automatically opens (or updates) a deduplicated `build-update` GitHub Issue whenever any build or pin update is available.
+
+3. **CI & 100% Coverage Gate (`ci.yml` — every push to `main` & pull request)**
+   - Runs ShellCheck across every tracked `.sh` file, PHPUnit with PCOV across `src/`, `bin/forge.php`, and `freebsd/router.php`, and BATS under `kcov` across `scripts/lib/` and all 56 platform wrapper scripts — failing CI if any tracked PHP or Bash file drops below **100.0% line coverage**.
+
+## Testing & 100% Code Coverage
+
+Run the test suite and strict 100% coverage gate locally:
+
+```bash
+# Install PHPUnit dev dependencies
+composer install
+
+# Fast PHP unit tests
+composer test:php
+
+# Fast BATS shell tests
+bats tests/bats
+
+# Full ShellCheck + 100.0% PHP (PCOV) & Bash (kcov) coverage gate
+composer test:coverage
+```
 
 ## What is OpenEMR?
 
@@ -100,6 +151,15 @@ See the [FreeBSD Build Guide](freebsd/README.md) for complete instructions on bu
 
 ```
 openemr-static-binary-forge/
+├── .github/workflows/                 # Automated GitHub Actions pipelines
+│   ├── build-and-release.yml          # Manual parallel 4-platform build & atomic release workflow
+│   ├── check-upstream-versions.yml    # Monthly 1st-of-month OpenEMR/PHP update issue generator
+│   └── ci.yml                         # ShellCheck + 100% PHP & Bash code coverage gate
+├── bin/forge.php                      # CLI dispatcher for PHAR, release, version, & coverage tasks
+├── src/                               # Shared zero-dependency PHP 8.3+ toolkit (100% covered)
+├── scripts/lib/                       # Shared modular Bash build/runtime libraries (100% covered)
+├── config/                            # Shared php.ini, Docker builder, QEMU expect, & Apache templates
+├── tests/                             # PHPUnit (tests/php/) and BATS (tests/bats/) test suites
 ├── README.md                          # This file (main documentation)
 ├── LICENSE                            # Project license
 ├── mac_os/                            # macOS build files

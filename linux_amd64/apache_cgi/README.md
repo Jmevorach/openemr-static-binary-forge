@@ -39,7 +39,7 @@ chmod +x run-apache-docker.sh
 ```
 
 This script will:
-1. Build a Docker image based on Ubuntu 24.04.
+1. Build a Docker image based on Ubuntu 26.04.
 2. Install Apache and the required CGI binaries.
 3. Start the container and map port 8080 to your host.
 

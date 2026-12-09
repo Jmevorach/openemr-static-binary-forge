@@ -1,0 +1,30 @@
+{
+    "name": "jmevorach/openemr-static-binary-forge",
+    "description": "Automated multi-platform static binary builder and release forge for OpenEMR",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "OpenEMR\\StaticBinaryForge\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OpenEMR\\StaticBinaryForge\\Tests\\": "tests/php/"
+        }
+    },
+    "scripts": {
+        "test:php": "php -d phar.readonly=0 vendor/bin/phpunit",
+        "test:coverage": "bash tests/run-coverage.sh"
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    }
+}

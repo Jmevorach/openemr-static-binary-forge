@@ -1,66 +1,13 @@
-# Dockerfile for OpenEMR with Apache CGI (Linux arm64)
-FROM ubuntu:24.04
-
-# Avoid interactive prompts
+FROM ubuntu:26.04
 ENV DEBIAN_FRONTEND=noninteractive
-
-# Install Apache and utilities
-RUN apt-get update && apt-get install -y \
-    apache2 \
-    curl \
-    ca-certificates \
-    sudo \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create directory structure
-RUN mkdir -p /app/apache_cgi
-
-# Set working directory
-WORKDIR /app
-
-# Copy the built binaries and PHAR from the parent directory
-# We assume the user has already run ./build-linux.sh
-COPY php-cli-*-linux-arm64 /app/php-cli-linux-arm64
-COPY php-cgi-*-linux-arm64 /app/php-cgi-linux-arm64
-COPY openemr-*.phar /app/openemr.phar
-
-# Copy the apache materials
-COPY apache_cgi/*.sh /app/apache_cgi/
-COPY apache_cgi/httpd-openemr.conf /app/apache_cgi/
-COPY apache_cgi/php-wrapper.sh /app/apache_cgi/
-
-# Make scripts executable
-RUN chmod +x /app/apache_cgi/*.sh /app/php-cli-linux-arm64 /app/php-cgi-linux-arm64
-
-# Create the entrypoint script
-RUN printf '#!/bin/bash\n\
-set -e\n\
-\n\
-echo "Starting OpenEMR Apache CGI Setup..."\n\
-\n\
-# 1. Extract OpenEMR\n\
-cd /app/apache_cgi\n\
-AUTO_CONFIRM=true ./extract-openemr.sh\n\
-\n\
-# 2. Run Setup Script (modifies Apache config)\n\
-./setup-apache-config.sh\n\
-\n\
-# 3. Adjust configuration for Docker\n\
-# Redirect logs to stdout/stderr\n\
-sed -i "s|ErrorLog .*|ErrorLog /dev/stderr|" /etc/apache2/sites-available/openemr.conf\n\
-sed -i "s|CustomLog .*|CustomLog /dev/stdout common|" /etc/apache2/sites-available/openemr.conf\n\
-\n\
-# Change port to 8080 to avoid needing root for the process if desired\n\
-sed -i "s/Listen 80/Listen 8080/" /etc/apache2/ports.conf\n\
-sed -i "s/<VirtualHost \\*:80>/<VirtualHost *:8080>/" /etc/apache2/sites-available/openemr.conf\n\
-\n\
-echo "Starting Apache in foreground..."\n\
-exec apache2ctl -D FOREGROUND\n' > /usr/local/bin/entrypoint.sh
-
-RUN chmod +x /usr/local/bin/entrypoint.sh
-
-# Expose port 8080
+RUN apt-get update && apt-get install -y --no-install-recommends apache2 ca-certificates curl sudo && rm -rf /var/lib/apt/lists/*
+WORKDIR /forge
+COPY scripts /forge/scripts
+COPY src /forge/src
+COPY bin /forge/bin
+COPY config /forge/config
+COPY linux_arm64 /forge/linux_arm64
+RUN chmod +x /forge/bin/forge.php /forge/linux_arm64/*.sh /forge/linux_arm64/apache_cgi/*.sh /forge/linux_arm64/php-*-linux-arm64
+RUN sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf
 EXPOSE 8080
-
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-
+CMD ["/bin/bash", "-lc", "AUTO_CONFIRM=true /forge/linux_arm64/apache_cgi/extract-openemr.sh && FORGE_APACHE_PORT=8080 /forge/linux_arm64/apache_cgi/setup-apache-config.sh && exec apache2ctl -D FOREGROUND"]

@@ -50,7 +50,7 @@ To use a pre-built binary:
 1. Download the release assets to the `mac_os` directory
 2. Run `./run-web-server.sh` in that directory, or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
-**Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
+**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `macos-latest` Apple Silicon (`arm64`) runners via `.github/workflows/build-and-release.yml` (defaulting to PHP 8.6 and Static PHP CLI 3.0.0). You can also build locally on Apple Silicon or Intel Macs using `./build-macos.sh` (which delegates to `scripts/lib/build_spc.sh`).
 
 ## Requirements
 
@@ -64,7 +64,7 @@ To use a pre-built binary:
 - **PHP**: For creating PHAR archives (can be installed via Homebrew)
 - **Homebrew**: Recommended package manager for macOS
 - **Composer**: For installing PHP dependencies
-- **Node.js & npm**: For building frontend assets (Node.js 24+ is required for OpenEMR 8.4.1)
+- **Node.js & npm**: For building frontend assets (Node.js 26 LTS recommended; OpenEMR requires `>=24`)
 
 ## Quick Start
 
@@ -84,8 +84,8 @@ xcode-select --install
 brew install php
 
 # Install optional but recommended tools
-# OpenEMR 8.4.1 requires Node.js 24+
-brew install composer node@24
+# Install Composer and Node.js (Node.js 26 LTS)
+brew install composer node
 ```
 
 ### 2. Install System Libraries for PHP Extensions

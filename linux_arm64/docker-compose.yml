@@ -1,17 +1,15 @@
 services:
   openemr:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: linux_arm64/Dockerfile
     container_name: openemr-static
     ports:
       - "${OPENEMR_PORT:-8080}:8080"
     environment:
       - OPENEMR_PORT=${OPENEMR_PORT:-8080}
     volumes:
-      # Mount data directory for persistence (extracted OpenEMR files)
       - openemr-data:/app/openemr-extracted
-      # Mount PHP config if exists (optional)
       - ./php.ini:/usr/local/etc/php/php.ini:ro
     restart: unless-stopped
     healthcheck:
@@ -24,4 +22,3 @@ services:
 volumes:
   openemr-data:
     driver: local
-

@@ -63,3 +63,11 @@ spc
 /linux_arm64/build-tmp/
 /linux_arm64/.spc-workdir/
 /freebsd/build-tmp/
+/freebsd/dist/
+/dist/
+/vendor/
+/build/
+/release-bundles/
+/normalized-bundles/
+.phpunit.result.cache
+build-metadata.json

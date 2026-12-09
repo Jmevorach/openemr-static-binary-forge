@@ -44,7 +44,7 @@ If you prefer not to build from source, you can download pre-built binaries from
 2. Run `./run-web-server.sh` in that directory ...
 3. ... Or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
-**Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
+**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `ubuntu-26.04-arm` (`arm64`) runners via `.github/workflows/build-and-release.yml` (defaulting to PHP 8.6 and Static PHP CLI 3.0.0). When building locally via `./build-linux.sh`, the wrapper builds inside a clean Ubuntu Docker container using `scripts/lib/build_spc.sh`.
 
 ## Requirements
 
@@ -233,7 +233,7 @@ linux_arm64/
 
 The build process uses Docker to create a consistent build environment:
 
-1. **Docker Image Creation**: Builds a Docker image based on Ubuntu 24.04 with all required build tools and dependencies:
+1. **Docker Image Creation**: Builds a Docker image based on Ubuntu 26.04 with all required build tools and dependencies:
    - Compiles PHP from official php.net source (with all required extensions)
    - Installs build tools (bison, re2c, flex, cmake, patchelf, etc.)
    - Installs development libraries (libicu-dev, libssl-dev, libcurl4-openssl-dev, etc.)
@@ -336,7 +336,7 @@ The build includes these PHP extensions required by OpenEMR:
 - xsl
 - zip
 
-**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.5) with all required extensions statically compiled. OpenEMR 8.4.1 also requires Node.js 24 for the frontend asset build.
+**Note**: The build uses PHP (version specified by `PHP_VERSION` environment variable, default: 8.6) with all required extensions statically compiled, and Node.js 26 LTS for the frontend asset build.
 
 ## References
 
