@@ -141,6 +141,11 @@ forge_build_freebsd_native() {
     output_dir="${output_dir:-${repo_root}/freebsd/dist}"
     work_dir="${work_dir:-/tmp/forge-freebsd-build}"
     mkdir -p "${output_dir}" "${work_dir}"
+    output_dir="$(cd "${output_dir}" && pwd)"
+    work_dir="$(cd "${work_dir}" && pwd)"
+    if [[ -n "${existing_phar}" && -f "${existing_phar}" ]]; then
+        existing_phar="$(cd "$(dirname "${existing_phar}")" && pwd)/$(basename "${existing_phar}")"
+    fi
 
     local need_staging="1"
     if [[ -n "${existing_phar}" && -f "${existing_phar}" ]]; then
