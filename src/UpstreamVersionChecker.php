@@ -23,6 +23,7 @@ final readonly class UpstreamVersionChecker
         private string $nodeDistIndexUrl = 'https://nodejs.org/dist/index.json',
         private string $ubuntuMetaReleaseLtsUrl = 'https://changelogs.ubuntu.com/meta-release-lts',
         private string $debianStableReleaseUrl = 'https://deb.debian.org/debian/dists/stable/Release',
+        private string $gitlabApiBase = 'https://gitlab.com/api/v4',
     ) {
     }
 
@@ -166,6 +167,36 @@ final readonly class UpstreamVersionChecker
             throw new RuntimeException("No stable releases found on {$repo}");
         }
 
+        usort(
+            $versions,
+            static fn (string $a, string $b): int => version_compare(ltrim($b, 'vV'), ltrim($a, 'vV')),
+        );
+        return $versions[0];
+    }
+
+    public function resolveGithubBranchHeadSha(string $repo, string $branch = 'master'): string
+    {
+        $payload = $this->fetchJsonObject("{$this->githubApiBase}/repos/{$repo}/commits/" . rawurlencode($branch));
+        $sha = $payload['sha'] ?? null;
+        if (!is_string($sha) || preg_match('/^[0-9a-f]{40}$/i', $sha) !== 1) {
+            throw new RuntimeException("Unable to resolve HEAD commit SHA for {$repo}@{$branch}");
+        }
+        return strtolower($sha);
+    }
+
+    public function resolveLatestGitlabStableTag(string $encodedProject): string
+    {
+        $tags = $this->fetchJsonList("{$this->gitlabApiBase}/projects/{$encodedProject}/repository/tags?per_page=25");
+        $versions = [];
+        foreach ($tags as $tagEntry) {
+            $name = $tagEntry['name'] ?? null;
+            if (is_string($name) && preg_match('/^v\d+\.\d+\.\d+$/', $name) === 1) {
+                $versions[] = $name;
+            }
+        }
+        if ($versions === []) {
+            throw new RuntimeException("No stable vX.Y.Z tags found on GitLab project {$encodedProject}");
+        }
         usort(
             $versions,
             static fn (string $a, string $b): int => version_compare(ltrim($b, 'vV'), ltrim($a, 'vV')),
@@ -539,6 +570,47 @@ final readonly class UpstreamVersionChecker
                 "`{$pins['kcovTag']}`",
                 "`{$latestKcov}`",
                 $kcovBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestImagickRelease = $this->resolveLatestGithubReleaseTag('Imagick/imagick');
+            $latestImagickSha = $this->resolveGithubBranchHeadSha('Imagick/imagick', 'master');
+            $pinnedImagick = $pins['imagickRef'];
+            $isCommitPin = preg_match('/^[0-9a-f]{40}$/i', $pinnedImagick) === 1;
+            $pinnedShort = $isCommitPin ? substr($pinnedImagick, 0, 7) : $pinnedImagick;
+            $latestShort = substr($latestImagickSha, 0, 7);
+
+            $imagickBehind = false;
+            if ($isCommitPin) {
+                if (version_compare(ltrim($latestImagickRelease, 'vV'), '3.8.1', '>')) {
+                    $imagickBehind = true;
+                    $pinReasons[] = "New tagged `Imagick/imagick` release `{$latestImagickRelease}` is available (can replace commit pin `{$pinnedShort}` in `scripts/lib/common.sh`).";
+                } elseif (strtolower($pinnedImagick) !== $latestImagickSha) {
+                    $imagickBehind = true;
+                    $pinReasons[] = "Newer `Imagick/imagick` master commit `{$latestShort}` is available (repo pins `{$pinnedShort}` in `scripts/lib/common.sh`).";
+                }
+            } elseif (version_compare(ltrim($latestImagickRelease, 'vV'), ltrim($pinnedImagick, 'vV'), '>')) {
+                $imagickBehind = true;
+                $pinReasons[] = "New `Imagick/imagick` release `{$latestImagickRelease}` is available (repo pins `{$pinnedImagick}` in `scripts/lib/common.sh`).";
+            }
+            $fingerprintParts[] = "imagick={$latestImagickRelease}@{$latestShort}";
+            $componentRows[] = [
+                'ext-imagick (`Imagick/imagick`)',
+                "`{$pinnedShort}`",
+                "release `{$latestImagickRelease}` / master `{$latestShort}`",
+                $imagickBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestLibtiff = $this->resolveLatestGitlabStableTag('libtiff%2Flibtiff');
+            $libtiffBehind = version_compare(ltrim($latestLibtiff, 'vV'), ltrim($pins['libtiffTag'], 'vV'), '>');
+            if ($libtiffBehind) {
+                $pinReasons[] = "New `libtiff` release `{$latestLibtiff}` is available on GitLab (repo pins `{$pins['libtiffTag']}` in `scripts/lib/common.sh`).";
+            }
+            $fingerprintParts[] = "libtiff={$latestLibtiff}";
+            $componentRows[] = [
+                'libtiff Mirror (`gitlab.com/libtiff/libtiff`)',
+                "`{$pins['libtiffTag']}`",
+                "`{$latestLibtiff}`",
+                $libtiffBehind ? 'Update available' : 'Up to date',
             ];
 
             foreach ($pins['githubActions'] as $actionRepo => $pinnedMajor) {

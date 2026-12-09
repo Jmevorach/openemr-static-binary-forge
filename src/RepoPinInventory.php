@@ -21,6 +21,8 @@ final class RepoPinInventory
      *   ubuntuArmRunner: string,
      *   debianCodename: string,
      *   kcovTag: string,
+     *   imagickRef: string,
+     *   libtiffTag: string,
      *   githubActions: array<string, string>
      * }
      */
@@ -32,6 +34,7 @@ final class RepoPinInventory
         $ciWorkflow = $this->readFile("{$root}/.github/workflows/ci.yml");
         $builderDockerfile = $this->readFile("{$root}/config/Dockerfile.linux-builder");
         $runtimeDockerfile = $this->readFile("{$root}/linux_amd64/Dockerfile");
+        $commonShell = $this->readFile("{$root}/scripts/lib/common.sh");
 
         $allWorkflows = $buildWorkflow . "\n" . $checkWorkflow . "\n" . $ciWorkflow;
 
@@ -63,6 +66,16 @@ final class RepoPinInventory
                 $ciWorkflow,
                 '/--branch\s+(v[0-9]+)\s+https:\/\/github\.com\/SimonKagstrom\/kcov/',
                 'kcov tag in ci.yml',
+            ),
+            'imagickRef' => $this->extractRegex(
+                $commonShell,
+                '/^export\s+FORGE_DEFAULT_IMAGICK_REF="([^"]+)"/m',
+                'FORGE_DEFAULT_IMAGICK_REF in scripts/lib/common.sh',
+            ),
+            'libtiffTag' => $this->extractRegex(
+                $commonShell,
+                '/^export\s+FORGE_DEFAULT_LIBTIFF_TAG="([^"]+)"/m',
+                'FORGE_DEFAULT_LIBTIFF_TAG in scripts/lib/common.sh',
             ),
             'githubActions' => $this->extractGithubActionPins($allWorkflows),
         ];
