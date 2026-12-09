@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+REAL_AR="__MUSL_BIN_DIR__/__MUSL_ARCH__-linux-musl-ar.real"
+HOST_AR="/usr/bin/ar"
+for attempt in 1 2 3; do
+    if "${REAL_AR}" "$@"; then
+        exit 0
+    fi
+    echo "__MUSL_ARCH__-linux-musl-ar failed (attempt ${attempt}/3), retrying..." >&2
+    sleep "${attempt}"
+done
+if [ -x "${HOST_AR}" ]; then
+    echo "__MUSL_ARCH__-linux-musl-ar failed after retries; falling back to ${HOST_AR}" >&2
+    exec "${HOST_AR}" "$@"
+fi
+exit 1

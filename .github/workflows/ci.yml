@@ -1,0 +1,67 @@
+name: CI & 100% Coverage Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test-and-coverage:
+    name: ShellCheck + 100% PHP & Bash Coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP with PCOV
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: pcov
+          extensions: curl, dom, intl, mbstring, openssl, phar, xml, zip
+          ini-values: phar.readonly=0, memory_limit=2048M
+          tools: composer:v2
+
+      - name: Cache compiled kcov v43 binary
+        id: cache-kcov
+        uses: actions/cache@v4
+        with:
+          path: /tmp/kcov-install
+          key: kcov-v43-ubuntu-24.04
+
+      - name: Install BATS, ShellCheck, and kcov v43
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bats binutils-dev cmake g++ libcurl4-openssl-dev libdw-dev \
+            libelf-dev libiberty-dev libssl-dev ninja-build shellcheck zlib1g-dev
+          if [[ ! -x /tmp/kcov-install/bin/kcov ]]; then
+            git clone --depth 1 --branch v43 https://github.com/SimonKagstrom/kcov.git /tmp/kcov-src
+            cmake -G Ninja -S /tmp/kcov-src -B /tmp/kcov-src/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/tmp/kcov-install
+            cmake --build /tmp/kcov-src/build
+            cmake --install /tmp/kcov-src/build
+            rm -rf /tmp/kcov-src
+          fi
+          sudo install -m 0755 /tmp/kcov-install/bin/kcov /usr/local/bin/kcov
+          kcov --version
+
+      - name: Run full test suite and enforce 100.0% code coverage
+        run: bash tests/run-coverage.sh
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: build/coverage
+          retention-days: 7

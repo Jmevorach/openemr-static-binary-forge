@@ -44,7 +44,7 @@ If you prefer not to build from source, you can download pre-built binaries from
 2. Run `./run-web-server.sh` in that directory ...
 3. ... Or follow the instructions in the `apache_cgi` or `apache_fpm` directory
 
-**Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
+**Note**: Official pre-built binaries are built and smoke-tested automatically in GitHub Actions on native `ubuntu-24.04` (`x86_64`) runners via `.github/workflows/build-and-release.yml`. When building locally via `./build-linux.sh`, the wrapper builds inside a clean Ubuntu 24.04 Docker container using `scripts/lib/build_spc.sh`.
 
 ## Requirements
 

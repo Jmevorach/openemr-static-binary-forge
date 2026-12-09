@@ -1,0 +1,81 @@
+set timeout $env(FORGE_EXPECT_TIMEOUT)
+log_user 1
+if {[info exists env(FORGE_EXPECT_LOG)] && $env(FORGE_EXPECT_LOG) ne ""} {
+    log_file $env(FORGE_EXPECT_LOG)
+}
+match_max 2000000
+
+set serial_port $env(FORGE_SERIAL_PORT)
+set script_url $env(FORGE_GUEST_SCRIPT_URL)
+set done_marker $env(FORGE_DONE_MARKER)
+set keep_alive $env(FORGE_KEEP_ALIVE)
+
+set connected 0
+for {set i 0} {$i < 15} {incr i} {
+    spawn telnet localhost $serial_port
+    expect {
+        "Connected" { set connected 1; break }
+        "Connection refused" { sleep 2; continue }
+        eof { sleep 2; continue }
+        timeout { sleep 2; continue }
+    }
+}
+
+if {$connected == 0} {
+    puts "ERROR: Could not connect to FreeBSD VM serial console"
+    exit 1
+}
+
+set prompt "root@.*# |~ # "
+
+expect {
+    "Enter full pathname of shell" {
+        send "\r"
+        expect "# "
+        send "fsck -y /\r"
+        expect "# "
+        send "reboot\r"
+        exp_continue
+    }
+    "login:" {
+        send "root\r"
+        exp_continue
+    }
+    -re $prompt {}
+    timeout {
+        puts "ERROR: Timeout waiting for FreeBSD VM prompt"
+        exit 1
+    }
+}
+
+send "gpart recover vtbd0; gpart resize -i 3 vtbd0; growfs -y /dev/vtbd0p3\r"
+expect -re $prompt
+
+send "env ASSUME_ALWAYS_YES=yes pkg bootstrap -f && env ASSUME_ALWAYS_YES=yes pkg install -y bash curl python3\r"
+expect -re $prompt
+
+send "fetch -o /tmp/forge-guest.sh $script_url && chmod +x /tmp/forge-guest.sh && /usr/local/bin/bash /tmp/forge-guest.sh\r"
+expect {
+    $done_marker {
+        puts "Guest task completed: $done_marker"
+    }
+    "FORGE_GUEST_FAILED" {
+        puts "ERROR: Guest task reported failure"
+        exit 1
+    }
+    timeout {
+        puts "ERROR: Guest task timed out"
+        exit 1
+    }
+    eof {
+        puts "ERROR: Serial connection closed unexpectedly"
+        exit 1
+    }
+}
+
+if {$keep_alive eq "1"} {
+    expect {
+        timeout { exp_continue }
+        eof { exit 0 }
+    }
+}

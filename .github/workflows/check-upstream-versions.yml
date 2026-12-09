@@ -1,0 +1,70 @@
+name: Monthly Upstream Version Check
+
+on:
+  schedule:
+    # Run at 09:00 UTC on the 1st of every month
+    - cron: "0 9 1 * *"
+  workflow_dispatch:
+    inputs:
+      php_line:
+        description: "Tracked PHP major.minor version line to monitor"
+        required: false
+        default: "8.5"
+        type: string
+      dry_run:
+        description: "Check upstream versions without creating or updating an issue"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: forge-monthly-upstream-check
+  cancel-in-progress: false
+
+jobs:
+  check-versions:
+    name: Check OpenEMR & PHP Releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+
+      - name: Check upstream versions and manage tracking issue
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PHP_LINE="${{ inputs.php_line || '8.5' }}"
+          DRY_FLAG=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            DRY_FLAG=(--dry-run)
+          fi
+          php bin/forge.php check-upstream-updates \
+            --repo "${GITHUB_REPOSITORY}" \
+            --php-line "${PHP_LINE}" \
+            --github-output "${GITHUB_OUTPUT}" \
+            "${DRY_FLAG[@]}"
+
+      - name: Write workflow summary
+        run: |
+          {
+            echo "## Monthly Upstream Version Check"
+            echo ""
+            echo "- **Needs Build**: \`${{ steps.check.outputs.needs_build }}\`"
+            echo "- **Action Taken**: \`${{ steps.check.outputs.action }}\`"
+            echo "- **Latest Upstream OpenEMR**: \`${{ steps.check.outputs.latest_openemr_tag }}\`"
+            echo "- **Latest Upstream PHP**: \`${{ steps.check.outputs.latest_php_version }}\`"
+            if [[ -n "${{ steps.check.outputs.issue_url }}" ]]; then
+              echo "- **Tracking Issue**: ${{ steps.check.outputs.issue_url }}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

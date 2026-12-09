@@ -1,44 +1,22 @@
-# Dockerfile for OpenEMR Static Binary
-# Uses debian:bookworm-slim for minimal size with glibc compatibility
-# Note: The static binary is built on Ubuntu (glibc), so we need a glibc-based image.
-# We use debian:bookworm-slim instead of scratch because we need a shell for the entrypoint.
-# For a truly scratch image, we'd need to compile the entrypoint as a static binary.
-
 FROM debian:bookworm-slim
 
-# Copy the static binary, PHP CLI, PHP FPM, and PHAR
-COPY openemr-*-linux-amd64 /usr/local/bin/openemr
-COPY php-cli-*-linux-amd64 /usr/local/bin/php
-COPY php-fpm-*-linux-amd64 /usr/local/bin/php-fpm
-COPY openemr-*.phar /usr/local/share/openemr.phar
+RUN apt-get update && apt-get install -y --no-install-recommends bash ca-certificates gosu && rm -rf /var/lib/apt/lists/*
+RUN useradd -r -s /bin/bash -u 1000 openemr && mkdir -p /app /app/openemr-extracted
 
-# Copy entrypoint script
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+WORKDIR /forge
+COPY scripts /forge/scripts
+COPY src /forge/src
+COPY bin /forge/bin
+COPY config /forge/config
+COPY freebsd/router.php /forge/freebsd/router.php
+COPY linux_amd64/docker-entrypoint.sh /forge/linux_amd64/docker-entrypoint.sh
+COPY linux_amd64/docker-entrypoint-wrapper.sh /forge/linux_amd64/docker-entrypoint-wrapper.sh
+COPY linux_amd64/openemr-*-linux-amd64 /usr/local/bin/openemr
+COPY linux_amd64/php-cli-*-linux-amd64 /usr/local/bin/php
+COPY linux_amd64/php-fpm-*-linux-amd64 /usr/local/bin/php-fpm
+COPY linux_amd64/openemr-*.phar /usr/local/share/openemr.phar
 
-# Create non-root user and set up directories
-RUN useradd -r -s /bin/sh -u 1000 openemr && \
-    mkdir -p /app /app/openemr-extracted && \
-    chown -R openemr:openemr /app /usr/local/bin/openemr /usr/local/bin/php /usr/local/share/openemr.phar
+RUN chmod +x /forge/bin/forge.php /forge/linux_amd64/docker-entrypoint*.sh /usr/local/bin/openemr /usr/local/bin/php /usr/local/bin/php-fpm && chown -R openemr:openemr /app
 
-# Set working directory
-WORKDIR /app
-
-# Install gosu for user switching
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends gosu && \
-    rm -rf /var/lib/apt/lists/*
-
-# Create entrypoint wrapper that fixes permissions and switches user
-COPY docker-entrypoint-wrapper.sh /usr/local/bin/docker-entrypoint-wrapper.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint-wrapper.sh
-
-# Keep as root for entrypoint wrapper to fix permissions
-# USER openemr
-
-# Expose default port
 EXPOSE 8080
-
-# Use entrypoint wrapper that fixes permissions
-# Note: We run as root initially to fix volume permissions, then switch to openemr user
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint-wrapper.sh"]
+ENTRYPOINT ["/forge/linux_amd64/docker-entrypoint-wrapper.sh"]

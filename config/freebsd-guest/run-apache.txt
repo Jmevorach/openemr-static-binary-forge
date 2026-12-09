@@ -1,0 +1,19 @@
+#!/usr/local/bin/bash
+set -euo pipefail
+trap 'echo FORGE_GUEST_FAILED' ERR
+
+export ASSUME_ALWAYS_YES=yes
+pkg install -y apache24 php83
+mkdir -p /verify
+cd /verify
+fetch -o /verify/bundle.tar.gz "__HOST_HTTP__/bundle.tar.gz"
+tar -xzf /verify/bundle.tar.gz -C /verify
+chmod +x /verify/__APACHE_SUBDIR__/*.sh
+AUTO_CONFIRM=true /usr/local/bin/bash /verify/__APACHE_SUBDIR__/extract-openemr.sh /verify/openemr-extracted
+/usr/local/bin/bash /verify/__APACHE_SUBDIR__/setup-apache-config.sh
+if [ "__APACHE_SUBDIR__" = "apache_fpm" ]; then
+    /usr/local/bin/bash /verify/apache_fpm/run-fpm.sh
+fi
+sysrc apache24_enable=YES
+service apache24 restart
+echo "FORGE_VM_READY"

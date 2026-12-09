@@ -1,0 +1,20 @@
+#!/usr/local/bin/bash
+set -euo pipefail
+trap 'echo FORGE_GUEST_FAILED' ERR
+
+mkdir -p /build /forge/freebsd /forge/src
+cd /build
+fetch -o /build/dist.tar.gz "__HOST_HTTP__/dist.tar.gz"
+fetch -o /forge/freebsd/router.php "__HOST_HTTP__/router.php"
+fetch -o /forge/src.tar.gz "__HOST_HTTP__/src.tar.gz"
+fetch -o /build/php.ini "__HOST_HTTP__/php.ini"
+tar -xzf /forge/src.tar.gz -C /forge/src
+tar -xzf /build/dist.tar.gz -C /build
+DIST_DIR="$(find /build -maxdepth 1 -type d -name 'openemr-*-freebsd-*' | head -1)"
+export LD_LIBRARY_PATH="${DIST_DIR}/lib:${LD_LIBRARY_PATH:-}"
+mkdir -p /build/openemr
+"${DIST_DIR}/bin/php" -d phar.readonly=0 -r '$p = new Phar($argv[1]); $p->extractTo($argv[2], null, true);' "${DIST_DIR}/openemr.phar" /build/openemr
+export OPENEMR_WEB_ROOT="/build/openemr"
+nohup "${DIST_DIR}/bin/php" -c /build/php.ini -S 0.0.0.0:8080 -t /build/openemr /forge/freebsd/router.php >/tmp/openemr-vm.log 2>&1 &
+sleep 2
+echo "FORGE_VM_READY"

@@ -1,0 +1,362 @@
+name: Build and Publish Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      openemr_version:
+        description: "OpenEMR git tag to package (e.g. v8_6_0, v8_4_1, or 'latest')"
+        required: false
+        default: "latest"
+        type: string
+      php_version:
+        description: "PHP major.minor line (floats to latest patch) or exact X.Y.Z"
+        required: false
+        default: "8.5"
+        type: string
+      freebsd_version:
+        description: "FreeBSD release version for the KVM VM build"
+        required: false
+        default: "15.1"
+        type: string
+      spc_version:
+        description: "Static PHP CLI (SPC) release tag for Linux and macOS builds"
+        required: false
+        default: "2.8.5"
+        type: string
+      release_date:
+        description: "Optional MMDDYYYY override (defaults to current UTC date)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Build and verify all 4 platforms without creating GitHub Releases"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-release-${{ inputs.openemr_version }}-${{ inputs.php_version }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-and-build-phar:
+    name: Stage OpenEMR & Build Verified PHAR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      openemr_tag: ${{ steps.resolve.outputs.openemr_tag }}
+      php_line: ${{ steps.resolve.outputs.php_line }}
+      php_patch_version: ${{ steps.resolve.outputs.php_patch_version }}
+      freebsd_version: ${{ steps.resolve.outputs.freebsd_version }}
+      release_date: ${{ steps.resolve.outputs.release_date }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: curl, dom, intl, mbstring, openssl, phar, xml, zip
+          ini-values: phar.readonly=0, memory_limit=2048M
+          tools: composer:v2
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Resolve target OpenEMR and PHP versions
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          php bin/forge.php resolve-versions \
+            --openemr="${{ inputs.openemr_version }}" \
+            --php="${{ inputs.php_version }}" \
+            --freebsd="${{ inputs.freebsd_version }}" \
+            --date="${{ inputs.release_date }}" \
+            --github-output="${GITHUB_OUTPUT}"
+
+      - name: Build and verify platform-independent OpenEMR PHAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/phar
+          ./scripts/lib/stage_openemr.sh \
+            --tag "${{ steps.resolve.outputs.openemr_tag }}" \
+            --output "build/phar/openemr-${{ steps.resolve.outputs.openemr_tag }}.phar" \
+            --work-dir "/tmp/openemr-stage"
+
+      - name: Upload verified OpenEMR PHAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: openemr-phar
+          path: build/phar/openemr-${{ steps.resolve.outputs.openemr_tag }}.phar
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux-amd64:
+    name: Build Linux (amd64)
+    needs: prepare-and-build-phar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake autopoint bison build-essential bzip2 cmake curl \
+            file flex git libtool patchelf php-cli pkg-config python3 re2c tar unzip wget xz-utils
+
+      - name: Download verified OpenEMR PHAR
+        uses: actions/download-artifact@v4
+        with:
+          name: openemr-phar
+          path: build/phar
+
+      - name: Cache SPC source downloads (linux-amd64)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/spc-work/downloads
+          key: spc-dl-linux-amd64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          restore-keys: |
+            spc-dl-linux-amd64-${{ inputs.spc_version }}-
+
+      - name: Compile and verify Linux amd64 static binaries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/linux_amd64 /tmp/spc-work
+          ./scripts/lib/build_spc.sh \
+            --os linux \
+            --arch amd64 \
+            --tag "${{ needs.prepare-and-build-phar.outputs.openemr_tag }}" \
+            --php "${{ needs.prepare-and-build-phar.outputs.php_patch_version }}" \
+            --spc-tag "${{ inputs.spc_version }}" \
+            --phar "build/phar/openemr-${{ needs.prepare-and-build-phar.outputs.openemr_tag }}.phar" \
+            --output-dir dist/linux_amd64 \
+            --work-dir /tmp/spc-work \
+            --no-docker
+
+      - name: Upload Linux amd64 release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-linux_amd64
+          path: dist/linux_amd64/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux-arm64:
+    name: Build Linux (arm64)
+    needs: prepare-and-build-phar
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux ARM64 build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake autopoint bison build-essential bzip2 cmake curl \
+            file flex git libtool patchelf php-cli pkg-config python3 re2c tar unzip wget xz-utils
+
+      - name: Download verified OpenEMR PHAR
+        uses: actions/download-artifact@v4
+        with:
+          name: openemr-phar
+          path: build/phar
+
+      - name: Cache SPC source downloads (linux-arm64)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/spc-work/downloads
+          key: spc-dl-linux-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          restore-keys: |
+            spc-dl-linux-arm64-${{ inputs.spc_version }}-
+
+      - name: Compile and verify Linux arm64 static binaries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/linux_arm64 /tmp/spc-work
+          ./scripts/lib/build_spc.sh \
+            --os linux \
+            --arch arm64 \
+            --tag "${{ needs.prepare-and-build-phar.outputs.openemr_tag }}" \
+            --php "${{ needs.prepare-and-build-phar.outputs.php_patch_version }}" \
+            --spc-tag "${{ inputs.spc_version }}" \
+            --phar "build/phar/openemr-${{ needs.prepare-and-build-phar.outputs.openemr_tag }}.phar" \
+            --output-dir dist/linux_arm64 \
+            --work-dir /tmp/spc-work \
+            --no-docker
+
+      - name: Upload Linux arm64 release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-linux_arm64
+          path: dist/linux_arm64/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos-arm64:
+    name: Build macOS (arm64)
+    needs: prepare-and-build-phar
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP on macOS runner
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          ini-values: phar.readonly=0, memory_limit=2048M
+
+      - name: Install Homebrew build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install autoconf automake bison cmake freetype imagemagick jpeg libpng libtool libxml2 libzip pkg-config re2c
+
+      - name: Download verified OpenEMR PHAR
+        uses: actions/download-artifact@v4
+        with:
+          name: openemr-phar
+          path: build/phar
+
+      - name: Cache SPC source downloads (macos-arm64)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/spc-work/downloads
+          key: spc-dl-macos-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          restore-keys: |
+            spc-dl-macos-arm64-${{ inputs.spc_version }}-
+
+      - name: Compile and verify macOS arm64 static binaries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/mac_os /tmp/spc-work
+          ./scripts/lib/build_spc.sh \
+            --os macos \
+            --arch arm64 \
+            --tag "${{ needs.prepare-and-build-phar.outputs.openemr_tag }}" \
+            --php "${{ needs.prepare-and-build-phar.outputs.php_patch_version }}" \
+            --spc-tag "${{ inputs.spc_version }}" \
+            --phar "build/phar/openemr-${{ needs.prepare-and-build-phar.outputs.openemr_tag }}.phar" \
+            --output-dir dist/mac_os \
+            --work-dir /tmp/spc-work
+
+      - name: Upload macOS arm64 release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-mac_os
+          path: dist/mac_os/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-freebsd-amd64:
+    name: Build FreeBSD (amd64 KVM)
+    needs: prepare-and-build-phar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download verified OpenEMR PHAR
+        uses: actions/download-artifact@v4
+        with:
+          name: openemr-phar
+          path: build/phar
+
+      - name: Build and verify FreeBSD distribution inside KVM VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: ${{ needs.prepare-and-build-phar.outputs.freebsd_version }}
+          arch: x86_64
+          mem: 8192
+          cpu: 4
+          prepare: |
+            env ASSUME_ALWAYS_YES=yes pkg install -y bash
+          run: |
+            mkdir -p dist/freebsd
+            /usr/local/bin/bash ./scripts/lib/build_freebsd_guest.sh \
+              --tag "${{ needs.prepare-and-build-phar.outputs.openemr_tag }}" \
+              --php "${{ needs.prepare-and-build-phar.outputs.php_patch_version }}" \
+              --arch amd64 \
+              --phar "build/phar/openemr-${{ needs.prepare-and-build-phar.outputs.openemr_tag }}.phar" \
+              --output-dir dist/freebsd \
+              --work-dir /tmp/freebsd-build
+
+      - name: Upload FreeBSD amd64 release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-freebsd
+          path: dist/freebsd/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-releases:
+    name: Verify Bundles & Publish GitHub Releases
+    needs:
+      - prepare-and-build-phar
+      - build-linux-amd64
+      - build-linux-arm64
+      - build-macos-arm64
+      - build-freebsd-amd64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+
+      - name: Download all 4 platform release bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: release-bundles
+
+      - name: Normalize bundle directory names
+        run: |
+          mkdir -p normalized-bundles
+          mv release-bundles/bundle-linux_amd64 normalized-bundles/linux_amd64
+          mv release-bundles/bundle-linux_arm64 normalized-bundles/linux_arm64
+          mv release-bundles/bundle-mac_os normalized-bundles/mac_os
+          mv release-bundles/bundle-freebsd normalized-bundles/freebsd
+
+      - name: Validate bundles and publish GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DRY_FLAG=()
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            DRY_FLAG=(--dry-run)
+          fi
+          php bin/forge.php publish-releases \
+            --artifacts-dir normalized-bundles \
+            --openemr "${{ needs.prepare-and-build-phar.outputs.openemr_tag }}" \
+            --php-line "${{ needs.prepare-and-build-phar.outputs.php_line }}" \
+            --php-patch "${{ needs.prepare-and-build-phar.outputs.php_patch_version }}" \
+            --freebsd "${{ needs.prepare-and-build-phar.outputs.freebsd_version }}" \
+            --date "${{ needs.prepare-and-build-phar.outputs.release_date }}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --summary-file "${GITHUB_STEP_SUMMARY}" \
+            "${DRY_FLAG[@]}"

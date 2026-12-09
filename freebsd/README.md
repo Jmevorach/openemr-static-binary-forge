@@ -54,15 +54,15 @@ If you prefer not to build from source, you can download pre-built binaries from
 **Latest Release**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
 
 **To use a pre-built binary on macOS:**
-1. Download the tarball to a new `dist` directory in the `freebsd` directory
-2. Run `./run-freebsd-vm.sh` in the `freebsd` directory
+1. Download the release tarball (`amd64` from automated GitHub Actions releases, or `arm64` from local Apple Silicon builds) to `freebsd/dist/`
+2. Run `./run-freebsd-vm.sh` in the `freebsd` directory (auto-detects `amd64` vs `arm64` from `dist/`, or pass `--arch amd64` / `--arch arm64` explicitly)
 
-**To use a pre-built binary on FreeBSD:**
-1. Extract the tarball on your FreeBSD system
-2. Copy the `run-web-server.sh` script to the extracted directory
+**To use a pre-built binary on FreeBSD (`amd64`):**
+1. Extract the tarball on your FreeBSD 15.1 system
+2. Copy the `run-web-server.sh` script to the extracted directory (or run `./openemr` directly)
 3. Run `./run-web-server.sh`
 
-**Note**: Pre-built binaries are built on specific hardware configurations (M5 MacBook Pro with 1TB disk and 32 GB RAM) and may have different performance characteristics on your system. For the most optimized build for your hardware, consider building from source using the instructions below.
+**Note**: Official pre-built FreeBSD releases are built and verified automatically in GitHub Actions for **`amd64` (`x86_64`)** inside a KVM-accelerated FreeBSD 15.1 VM (`vmactions/freebsd-vm` running `scripts/lib/build_freebsd_guest.sh`), including `gd`, `ldap`, `redis`, and `imagick` extensions plus bundled shared libraries in `lib/`. Local macOS QEMU builds via `./build-freebsd.sh` default to your host architecture (`arm64` on Apple Silicon, `amd64` on Intel) or accept `--arch amd64|arm64`.
 
 ## Overview
 
