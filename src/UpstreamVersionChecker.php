@@ -149,12 +149,15 @@ final readonly class UpstreamVersionChecker
         return $versions[0];
     }
 
-    public function resolveLatestGithubReleaseTag(string $repo): string
+    public function resolveLatestGithubReleaseTag(string $repo, bool $includePrerelease = false): string
     {
         $releases = $this->fetchJsonList("{$this->githubApiBase}/repos/{$repo}/releases?per_page=20");
         $versions = [];
         foreach ($releases as $release) {
-            if (($release['draft'] ?? false) === true || ($release['prerelease'] ?? false) === true) {
+            if (($release['draft'] ?? false) === true) {
+                continue;
+            }
+            if (!$includePrerelease && ($release['prerelease'] ?? false) === true) {
                 continue;
             }
             $tag = $release['tag_name'] ?? null;
@@ -598,6 +601,24 @@ final readonly class UpstreamVersionChecker
                 "`{$pinnedShort}`",
                 "release `{$latestImagickRelease}` / master `{$latestShort}`",
                 $imagickBehind ? 'Update available' : 'Up to date',
+            ];
+
+            $latestPhpredisAny = $this->resolveLatestGithubReleaseTag('phpredis/phpredis', true);
+            $pinnedRedis = $pins['phpredisRef'];
+            $redisBehind = version_compare(
+                strtolower(ltrim($latestPhpredisAny, 'vV')),
+                strtolower(ltrim($pinnedRedis, 'vV')),
+                '>',
+            );
+            if ($redisBehind) {
+                $pinReasons[] = "New `phpredis/phpredis` release `{$latestPhpredisAny}` is available (repo pins `{$pinnedRedis}` in `scripts/lib/common.sh`).";
+            }
+            $fingerprintParts[] = "phpredis={$latestPhpredisAny}";
+            $componentRows[] = [
+                'ext-redis (`phpredis/phpredis`)',
+                "`{$pinnedRedis}`",
+                "`{$latestPhpredisAny}`",
+                $redisBehind ? 'Update available' : 'Up to date',
             ];
 
             $latestLibtiff = $this->resolveLatestGitlabStableTag('libtiff%2Flibtiff');

@@ -125,9 +125,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
-          key: spc-dl-v2-linux-amd64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          key: spc-dl-v3-linux-amd64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
           restore-keys: |
-            spc-dl-v2-linux-amd64-${{ inputs.spc_version }}-
+            spc-dl-v3-linux-amd64-${{ inputs.spc_version }}-
 
       - name: Compile and verify Linux amd64 static binaries
         env:
@@ -179,9 +179,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
-          key: spc-dl-v2-linux-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          key: spc-dl-v3-linux-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
           restore-keys: |
-            spc-dl-v2-linux-arm64-${{ inputs.spc_version }}-
+            spc-dl-v3-linux-arm64-${{ inputs.spc_version }}-
 
       - name: Compile and verify Linux arm64 static binaries
         env:
@@ -239,9 +239,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/spc-work/downloads
-          key: spc-dl-v2-macos-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          key: spc-dl-v3-macos-arm64-${{ inputs.spc_version }}-${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
           restore-keys: |
-            spc-dl-v2-macos-arm64-${{ inputs.spc_version }}-
+            spc-dl-v3-macos-arm64-${{ inputs.spc_version }}-
 
       - name: Compile and verify macOS arm64 static binaries
         env:
