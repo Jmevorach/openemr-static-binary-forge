@@ -42,9 +42,9 @@ Complete guide for building OpenEMR static binaries on macOS using Static PHP CL
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php86-openemr-v8_6_0-arm64-12092026).
 
-**Latest Release**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
+**Latest Release**: [mac_os-php86-openemr-v8_6_0-arm64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php86-openemr-v8_6_0-arm64-12092026)
 
 To use a pre-built binary:
 1. Download the release assets to the `mac_os` directory
@@ -112,16 +112,16 @@ cd mac_os
 ./build-macos.sh [openemr_version]
 ```
 
-For example, to build OpenEMR version 8.4.1:
+For example, to build OpenEMR version 8.6.0:
 ```bash
-./build-macos.sh v8_4_1
+./build-macos.sh v8_6_0
 ```
 
-If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.12).
+If no version is specified, it defaults to `v8_6_0` with PHP 8.6 (the current 8.6 patch, 8.6.0).
 
 **PHP Version**: You can specify a PHP version using the `PHP_VERSION` environment variable:
 ```bash
-PHP_VERSION=8.4 ./build-macos.sh v8_4_1
+PHP_VERSION=8.4 ./build-macos.sh v8_6_0
 ```
 
 The script will display detected system resources and optimization settings before building.
@@ -130,15 +130,15 @@ The script will display detected system resources and optimization settings befo
 
 After a successful build, the following binaries will be created:
 ```
-mac_os/openemr-v8_4_1-macos-arm64        # Combined binary (Apple Silicon)
-mac_os/openemr-v8_4_1-macos-x86_64       # Combined binary (Intel)
-mac_os/php-cli-v8_4_1-macos-arm64        # PHP CLI binary (Apple Silicon)
-mac_os/php-cli-v8_4_1-macos-x86_64       # PHP CLI binary (Intel)
-mac_os/php-cgi-v8_4_1-macos-arm64        # PHP CGI binary (Apple Silicon)
-mac_os/php-cgi-v8_4_1-macos-x86_64       # PHP CGI binary (Intel)
-mac_os/php-fpm-v8_4_1-macos-arm64        # PHP FPM binary (Apple Silicon)
-mac_os/php-fpm-v8_4_1-macos-x86_64       # PHP FPM binary (Intel)
-mac_os/openemr-v8_4_1.phar               # OpenEMR PHAR archive
+mac_os/openemr-v8_6_0-macos-arm64        # Combined binary (Apple Silicon)
+mac_os/openemr-v8_6_0-macos-x86_64       # Combined binary (Intel)
+mac_os/php-cli-v8_6_0-macos-arm64        # PHP CLI binary (Apple Silicon)
+mac_os/php-cli-v8_6_0-macos-x86_64       # PHP CLI binary (Intel)
+mac_os/php-cgi-v8_6_0-macos-arm64        # PHP CGI binary (Apple Silicon)
+mac_os/php-cgi-v8_6_0-macos-x86_64       # PHP CGI binary (Intel)
+mac_os/php-fpm-v8_6_0-macos-arm64        # PHP FPM binary (Apple Silicon)
+mac_os/php-fpm-v8_6_0-macos-x86_64       # PHP FPM binary (Intel)
+mac_os/openemr-v8_6_0.phar               # OpenEMR PHAR archive
 ```
 
 #### Using the Binary

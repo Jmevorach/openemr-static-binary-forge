@@ -12,6 +12,7 @@ use OpenEMR\StaticBinaryForge\HttpResponse;
 use OpenEMR\StaticBinaryForge\PharExtractor;
 use OpenEMR\StaticBinaryForge\ProcessResult;
 use OpenEMR\StaticBinaryForge\ProcessRunnerInterface;
+use OpenEMR\StaticBinaryForge\ReadmeUpdater;
 use OpenEMR\StaticBinaryForge\ReleaseNaming;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -252,6 +253,52 @@ XML,
             '--dry-run',
         ]));
         $this->assertFileExists($summaryFile);
+
+        // update-readme-links (first run modifies, second run is idempotent; missing dir throws)
+        $docRepo = $this->tempDir . '/doc-repo';
+        foreach (['', '/mac_os', '/linux_amd64', '/linux_arm64', '/freebsd'] as $sub) {
+            mkdir($docRepo . $sub, 0755, true);
+        }
+        file_put_contents(
+            $docRepo . '/README.md',
+            "- **macOS**: [old](https://x)\n- **Linux amd64**: [old](https://x)\n- **Linux arm64**: [old](https://x)\n- **FreeBSD**: [old](https://x)\n",
+        );
+        foreach (['mac_os', 'linux_amd64', 'linux_arm64', 'freebsd'] as $sub) {
+            file_put_contents(
+                $docRepo . "/{$sub}/README.md",
+                "[releases page](https://github.com/o/r/releases/tag/old)\n**Latest Release**: [old](https://x)\n./build-freebsd.sh v8_4_1 15.0 8.5\n",
+            );
+        }
+        $this->assertSame(0, $app->run([
+            'forge.php',
+            'update-readme-links',
+            '--repo-root',
+            $docRepo,
+            '--openemr',
+            'v8_6_0',
+            '--php-line',
+            '8.6',
+            '--php-patch',
+            '8.6.0',
+            '--date',
+            '12092026',
+        ]));
+        $secondModified = (new ReadmeUpdater())->updateAll($docRepo, 'v8_6_0', '8.6', '8.6.0', '15.1', '12092026');
+        $this->assertSame([], $secondModified);
+        $this->assertSame(1, $app->run([
+            'forge.php',
+            'update-readme-links',
+            '--repo-root',
+            $this->tempDir . '/missing-doc-repo',
+            '--openemr',
+            'v8_6_0',
+            '--php-line',
+            '8.6',
+            '--php-patch',
+            '8.6.0',
+            '--date',
+            '12092026',
+        ]));
 
         // check-upstream-updates (dry-run + summary-file + github-output)
         $ghCheckOut = $this->tempDir . '/gh-check.txt';

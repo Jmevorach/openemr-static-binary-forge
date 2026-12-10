@@ -49,9 +49,9 @@ Complete guide for building and running OpenEMR on FreeBSD using QEMU on macOS.
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php86-openemr-v8_6_0-amd64-12092026).
 
-**Latest Release**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
+**Latest Release**: [freebsd15.1-php86-openemr-v8_6_0-amd64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php86-openemr-v8_6_0-amd64-12092026)
 
 **To use a pre-built binary on macOS:**
 1. Download the release tarball (`amd64` from automated GitHub Actions releases, or `arm64` from local Apple Silicon builds) to `freebsd/dist/`
@@ -90,11 +90,11 @@ The build produces:
 
 | Artifact | Description                                                                 |
 |----------|-----------------------------------------------------------------------------|
-| `openemr-v8_4_1-freebsd-arm64.tar.gz` | Complete distribution package (see picture above for uncompressed contents) |
-| `openemr-v8_4_1.phar` | OpenEMR PHAR archive |
-| `php-cli-v8_4_1-freebsd-arm64` | Native PHP CLI binary for FreeBSD |
-| `php-cgi-v8_4_1-freebsd-arm64` | Native PHP CGI binary for FreeBSD |
-| `php-fpm-v8_4_1-freebsd-arm64` | Native PHP-FPM binary for FreeBSD |
+| `openemr-v8_6_0-freebsd-amd64.tar.gz` | Complete distribution package (see picture above for uncompressed contents) |
+| `openemr-v8_6_0.phar` | OpenEMR PHAR archive |
+| `php-cli-v8_6_0-freebsd-amd64` | Native PHP CLI binary for FreeBSD |
+| `php-cgi-v8_6_0-freebsd-amd64` | Native PHP CGI binary for FreeBSD |
+| `php-fpm-v8_6_0-freebsd-amd64` | Native PHP-FPM binary for FreeBSD |
 
 ## Quick Start
 
@@ -115,7 +115,7 @@ Then open http://localhost:8080 in your browser.
 cd freebsd
 
 # Build the binaries
-./build-freebsd.sh v8_4_1
+./build-freebsd.sh v8_6_0
 
 # Run OpenEMR in FreeBSD VM
 ./run-freebsd-vm.sh -p 8080
@@ -277,9 +277,9 @@ The `build-freebsd.sh` script compiles OpenEMR and PHP from source inside a Free
 
 | Argument | Description | Default |
 |----------|-------------|---------|
-| `openemr_version` | OpenEMR tag to build | v8_4_1 |
+| `openemr_version` | OpenEMR tag to build | v8_6_0 |
 | `freebsd_version` | FreeBSD version | 15.1 |
-| `php_version` | PHP version to build | 8.5 (current patch, 8.5.12) |
+| `php_version` | PHP version to build | 8.6 (current patch, 8.6.0) |
 
 ### Examples
 
@@ -288,10 +288,10 @@ The `build-freebsd.sh` script compiles OpenEMR and PHP from source inside a Free
 ./build-freebsd.sh
 
 # Specific OpenEMR version
-./build-freebsd.sh v8_4_1
+./build-freebsd.sh v8_6_0
 
 # Specific FreeBSD and PHP versions
-./build-freebsd.sh v8_4_1 15.1 8.5
+./build-freebsd.sh v8_6_0 15.1 8.6
 ```
 
 ### Build Process
@@ -540,8 +540,8 @@ pkg install -y git curl wget gmake autoconf automake libtool \
     webp curl openldap26-client mysql84-client node npm
 
 # Clone OpenEMR and PHP source
-git clone --depth 1 --branch v8_4_1 https://github.com/openemr/openemr.git
-git clone --depth 1 --branch php-8.5 https://github.com/php/php-src.git
+git clone --depth 1 --branch v8_6_0 https://github.com/openemr/openemr.git
+git clone --depth 1 --branch php-8.6 https://github.com/php/php-src.git
 
 # Configure and build PHP with required extensions
 cd php-src
@@ -581,11 +581,11 @@ If you're running **on an actual FreeBSD system** (not via QEMU on macOS), use t
 
 ```bash
 # Transfer the distribution tarball to your FreeBSD system
-scp dist/openemr-v8_4_1-freebsd-arm64.tar.gz user@freebsd-server:/home/user/
+scp dist/openemr-v8_6_0-freebsd-amd64.tar.gz user@freebsd-server:/home/user/
 
 # On the FreeBSD system:
-tar -xzf openemr-v8_4_1-freebsd-arm64.tar.gz
-cd openemr-v8_4_1-freebsd-arm64
+tar -xzf openemr-v8_6_0-freebsd-amd64.tar.gz
+cd openemr-v8_6_0-freebsd-amd64
 
 # Option 1: Use the included run script
 ./run-web-server.sh 8080

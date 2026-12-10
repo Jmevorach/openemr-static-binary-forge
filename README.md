@@ -39,10 +39,10 @@ This project builds and publishes OpenEMR static binaries for four platforms in 
 **Note**: Manual workflow dispatches resolve the latest stable OpenEMR release tag (currently `v8_6_0`) and the latest patch of PHP `8.6` from `php.net` automatically, while allowing explicit version overrides.
 
 **Published releases**: See the [GitHub Releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases) for the latest platform bundles:
-- **macOS**: [mac_os-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php85-openemr-v8_4_1-arm64-10212026)
-- **Linux amd64**: [linux_amd64-php85-openemr-v8_4_1-amd64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026)
-- **Linux arm64**: [linux_arm64-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_arm64-php85-openemr-v8_4_1-arm64-10212026)
-- **FreeBSD**: [freebsd15.1-php85-openemr-v8_4_1-arm64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php85-openemr-v8_4_1-arm64-10212026)
+- **macOS**: [mac_os-php86-openemr-v8_6_0-arm64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/mac_os-php86-openemr-v8_6_0-arm64-12092026)
+- **Linux amd64**: [linux_amd64-php86-openemr-v8_6_0-amd64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php86-openemr-v8_6_0-amd64-12092026)
+- **Linux arm64**: [linux_arm64-php86-openemr-v8_6_0-arm64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_arm64-php86-openemr-v8_6_0-arm64-12092026)
+- **FreeBSD**: [freebsd15.1-php86-openemr-v8_6_0-amd64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/freebsd15.1-php86-openemr-v8_6_0-amd64-12092026)
 
 Each platform has its own directory with local wrapper scripts, Apache/Docker/QEMU runners, and documentation.
 

@@ -319,6 +319,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -360,3 +361,45 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --summary-file "${GITHUB_STEP_SUMMARY}" \
             "${DRY_FLAG[@]}"
+
+      - name: Open or update README release-links PR
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENEMR_TAG: ${{ needs.prepare-and-build-phar.outputs.openemr_tag }}
+          PHP_LINE: ${{ needs.prepare-and-build-phar.outputs.php_line }}
+          PHP_PATCH: ${{ needs.prepare-and-build-phar.outputs.php_patch_version }}
+          FREEBSD_VER: ${{ needs.prepare-and-build-phar.outputs.freebsd_version }}
+          REL_DATE: ${{ needs.prepare-and-build-phar.outputs.release_date }}
+        run: |
+          php bin/forge.php update-readme-links \
+            --repo-root "${GITHUB_WORKSPACE}" \
+            --openemr "${OPENEMR_TAG}" \
+            --php-line "${PHP_LINE}" \
+            --php-patch "${PHP_PATCH}" \
+            --freebsd "${FREEBSD_VER}" \
+            --date "${REL_DATE}" \
+            --repo "${GITHUB_REPOSITORY}"
+
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "README release links are already up to date."
+            exit 0
+          fi
+
+          DOC_BRANCH="docs/release-${OPENEMR_TAG}-${REL_DATE}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${DOC_BRANCH}"
+          git add README.md mac_os/README.md linux_amd64/README.md linux_arm64/README.md freebsd/README.md
+          git commit -m "docs: update README release links for ${OPENEMR_TAG} (${REL_DATE})"
+          git push --force origin "${DOC_BRANCH}"
+
+          PR_TITLE="docs: update README release links for OpenEMR ${OPENEMR_TAG} (PHP ${PHP_PATCH}, ${REL_DATE})"
+          PR_BODY="Automated follow-up to workflow run #${GITHUB_RUN_ID} updating root and platform README release links and examples to the newly published \`${OPENEMR_TAG}\` / PHP \`${PHP_PATCH}\` (\`${REL_DATE}\`) releases."
+
+          EXISTING_PR="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${DOC_BRANCH}" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "${EXISTING_PR}" ]]; then
+            gh pr edit "${EXISTING_PR}" --repo "${GITHUB_REPOSITORY}" --title "${PR_TITLE}" --body "${PR_BODY}"
+          else
+            gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head "${DOC_BRANCH}" --title "${PR_TITLE}" --body "${PR_BODY}"
+          fi

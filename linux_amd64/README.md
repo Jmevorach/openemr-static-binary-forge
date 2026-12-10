@@ -35,9 +35,9 @@ Complete guide for building OpenEMR static binaries for Linux amd64 using Docker
 
 ## Pre-built Binaries
 
-If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026).
+If you prefer not to build from source, you can download pre-built binaries from the [releases page](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php86-openemr-v8_6_0-amd64-12092026).
 
-**Latest Release**: [linux_amd64-php85-openemr-v8_4_1-amd64-10212026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php85-openemr-v8_4_1-amd64-10212026)
+**Latest Release**: [linux_amd64-php86-openemr-v8_6_0-amd64-12092026](https://github.com/Jmevorach/openemr-static-binary-forge/releases/tag/linux_amd64-php86-openemr-v8_6_0-amd64-12092026)
 
 **To use a pre-built binary:**
 1. Download the release assets to the `linux_amd64` directory
@@ -85,19 +85,19 @@ cd linux_amd64
 ./build-linux.sh [openemr_version]
 ```
 
-For example, to build OpenEMR version 8.4.1:
+For example, to build OpenEMR version 8.6.0:
 ```bash
-./build-linux.sh v8_4_1
+./build-linux.sh v8_6_0
 ```
 
-If no version is specified, it defaults to `v8_4_1` with PHP 8.5 (the current 8.5 patch, 8.5.12).
+If no version is specified, it defaults to `v8_6_0` with PHP 8.6 (the current 8.6 patch, 8.6.0).
 
 **PHP Version**: You can specify a PHP version using the `PHP_VERSION` environment variable:
 ```bash
-PHP_VERSION=8.4 ./build-linux.sh v8_4_1
+PHP_VERSION=8.4 ./build-linux.sh v8_6_0
 ```
 
-The default PHP version is 8.5. The build script will automatically fetch the latest patch version for the specified major.minor version.
+The default PHP version is 8.6. The build script will automatically fetch the latest patch version for the specified major.minor version.
 
 The script will:
 1. Build a Docker image with all build dependencies (including PHP compiled from source)
@@ -111,11 +111,11 @@ The script will:
 
 After a successful build, the binaries and PHAR archive will be located at:
 ```
-linux_amd64/openemr-v8_4_1-linux-amd64
-linux_amd64/php-cli-v8_4_1-linux-amd64
-linux_amd64/php-cgi-v8_4_1-linux-amd64
-linux_amd64/php-fpm-v8_4_1-linux-amd64
-linux_amd64/openemr-v8_4_1.phar
+linux_amd64/openemr-v8_6_0-linux-amd64
+linux_amd64/php-cli-v8_6_0-linux-amd64
+linux_amd64/php-cgi-v8_6_0-linux-amd64
+linux_amd64/php-fpm-v8_6_0-linux-amd64
+linux_amd64/openemr-v8_6_0.phar
 ```
 
 #### Using the Binary
