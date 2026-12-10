@@ -51,6 +51,7 @@ final class CliApplication
                 'resolve-versions' => $this->handleResolveVersions($options),
                 'render-release-notes' => $this->handleRenderReleaseNotes($options),
                 'publish-releases' => $this->handlePublishReleases($options),
+                'update-readme-links' => $this->handleUpdateReadmeLinks($options),
                 'check-upstream-updates' => $this->handleCheckUpstreamUpdates($options),
                 'assert-coverage' => $this->handleAssertCoverage($options),
                 default => throw new InvalidArgumentException("Unknown forge command: {$command}"),
@@ -113,6 +114,7 @@ Commands:
   resolve-versions         [--openemr <tag|latest>] [--php <ver>] [--freebsd <ver>] [--date <MMDDYYYY>] [--openemr-repo <repo>] [--github-output <file>]
   render-release-notes     --target <id> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>]
   publish-releases         --artifacts-dir <dir> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>] [--dry-run] [--summary-file <path>]
+  update-readme-links      --repo-root <dir> --openemr <vX_Y_Z> --php-line <8.6> --php-patch <8.6.Z> [--freebsd <15.1>] --date <MMDDYYYY> [--repo <owner/repo>]
   check-upstream-updates   [--php-line <8.6>] [--repo <owner/repo>] [--openemr-repo <owner/repo>] [--repo-root <dir>] [--summary-file <path>] [--dry-run] [--github-output <file>]
   assert-coverage          --repo-root <dir> --php-clover <xml> --bash-cobertura <xml>
 HELP;
@@ -263,6 +265,36 @@ HELP;
         }
 
         fwrite($this->stdout, $result['summaryMarkdown']);
+        return 0;
+    }
+
+    /**
+     * @param array<string, string|bool> $options
+     */
+    private function handleUpdateReadmeLinks(array $options): int
+    {
+        $repoRoot = self::requireString($options, 'repo-root');
+        $openEmrTag = self::requireString($options, 'openemr');
+        $phpLine = self::requireString($options, 'php-line');
+        $phpPatch = self::requireString($options, 'php-patch');
+        $freebsdVersion = self::optionalString($options, 'freebsd') ?? '15.1';
+        $releaseDate = self::requireString($options, 'date');
+        $repo = self::optionalString($options, 'repo') ?? ReleaseNotesRenderer::DEFAULT_REPO;
+
+        $modified = (new ReadmeUpdater())->updateAll(
+            $repoRoot,
+            $openEmrTag,
+            $phpLine,
+            $phpPatch,
+            $freebsdVersion,
+            $releaseDate,
+            $repo,
+        );
+
+        fwrite(
+            $this->stdout,
+            json_encode(['modified' => $modified], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n",
+        );
         return 0;
     }
 
